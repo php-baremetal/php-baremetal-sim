@@ -34,16 +34,16 @@ export const PHP_DEFAULT_COMPOSER = `{
         }
     ],
     "require": {
-        "php-baremetal/conductor": "^1.0",
-        "php-baremetal/ext-gpio": "^1.0",
-        "php-baremetal/ext-sys": "^1.0"
+        "php-baremetal/conductor": "^1.1",
+        "php-baremetal/ext-gpio": "^1.2",
+        "php-baremetal/ext-sys": "^1.1.1"
     },
     "config": {
         "allow-plugins": {
             "php-baremetal/conductor": true
         },
         "platform": {
-            "php": "8.5.11"
+            "php": "8.5.13"
         }
     },
     "extra": {

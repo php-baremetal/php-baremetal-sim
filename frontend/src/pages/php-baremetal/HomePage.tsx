@@ -37,9 +37,9 @@ const HOT_LINES = new Set([10, 11]);
 const BOOT = [
   'ESP-ROM:esp32s3-20210327',
   'I (1305) main_task: Started on CPU0',
-  'project 0.0.0: PHP 8.5.11 on ESP32-S3 (quad PSRAM, generic)',
+  'project 0.0.0: PHP 8.5.13 on ESP32-S3 (quad PSRAM, generic)',
   '--- /app/index.php (init-loop) ---',
-  'Hello from PHP 8.5.11',
+  'Hello from PHP 8.5.13',
 ];
 
 const FACTS = [

@@ -63,7 +63,7 @@ SIM_BOARD = os.environ.get('PHPBM_SIM_BOARD', 'generic-esp32s3-quad')
 CONDUCTOR = 'php-baremetal/conductor'
 RUNTIMES = ('init-loop', 'event-driven', 'web-server')
 DEFAULT_RUNTIME = 'init-loop'
-DEFAULT_PHP = '8.5.11'
+DEFAULT_PHP = '8.5.13'
 DEFAULT_SDK = 'esp32@^2.0'
 
 _PACKAGE_RE = re.compile(r'^php-baremetal/[a-z0-9][a-z0-9_.-]{0,63}$')
@@ -117,7 +117,7 @@ def normalize_composer(raw: str | dict) -> dict:
     platform = config.get('platform') if isinstance(config.get('platform'), dict) else {}
     php = platform.get('php', DEFAULT_PHP)
     if not isinstance(php, str) or not _PHP_RE.match(php):
-        raise PhpbmBuildError(f'config.platform.php must look like 8.5.11, got {php!r}')
+        raise PhpbmBuildError(f'config.platform.php must look like 8.5.13, got {php!r}')
 
     extra = src.get('extra') if isinstance(src.get('extra'), dict) else {}
     bm = extra.get('baremetal') if isinstance(extra.get('baremetal'), dict) else {}

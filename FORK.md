@@ -93,6 +93,7 @@ Note: the registry's `search.json` returns 0 results (e.g. `q=gpio`), so we use 
 | Build | `velxio-qemu/Dockerfile.php-baremetal` (the tarball's `Dockerfile.build` lacks `tomli` and fails) |
 | amd64 result | `libqemu-xtensa.so` 46.9 MB, `libqemu-riscv32.so` 43.8 MB, ~80 s on 22 cores |
 | ROM | the 4 `pc-bios/*.bin` files = the ones velxio.dev distributes |
+| Our patches | release `qemu-pbm1`: I2C_MST stub so ESP-IDF v6.1.1 apps boot on the S3 (BBPLL calibration-done bit); see `README.PHP-BAREMETAL.md` in the QEMU repo. The image workflow defaults to this release. |
 
 ## Build context outside git
 

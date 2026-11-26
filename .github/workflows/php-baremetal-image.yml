@@ -15,7 +15,7 @@ on:
       qemu_release:
         description: "php-baremetal-sim-qemu release tag with the libqemu assets"
         required: true
-        default: "qemu-98580369"
+        default: "qemu-pbm1"
       phpbm_ref:
         description: "php-baremetal/phpbm ref to ship (branch, tag or sha)"
         required: true
@@ -33,7 +33,7 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/php-baremetal/php-baremetal-sim
-  QEMU_RELEASE: ${{ inputs.qemu_release || 'qemu-98580369' }}
+  QEMU_RELEASE: ${{ inputs.qemu_release || 'qemu-pbm1' }}
   PHPBM_REF: ${{ inputs.phpbm_ref || 'master' }}
 
 jobs:

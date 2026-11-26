@@ -11,7 +11,7 @@ Three GitHub Actions, all started by hand (Actions → workflow → **Run workfl
 ## One-time setup
 
 ### GitHub
-1. `php-baremetal-sim-qemu`: Actions → run **php-baremetal: libqemu release** with tag `qemu-98580369`
+1. `php-baremetal-sim-qemu`: Actions → run **php-baremetal: libqemu release** with tag `qemu-pbm1`
    (or push that tag). Disable **sync-jira** (hourly cron from the imported tree).
 2. `php-baremetal-sim`: Settings → Secrets → Actions → `PHPBM_READ_TOKEN` = a fine-grained token,
    repository `php-baremetal/phpbm`, permission **Contents: read**.

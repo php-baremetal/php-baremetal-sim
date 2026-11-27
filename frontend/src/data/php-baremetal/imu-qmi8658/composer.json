@@ -1,0 +1,36 @@
+{
+  "name": "php-baremetal-examples/imu-qmi8658",
+  "type": "project",
+  "license": "proprietary",
+  "description": "I2C: read a QMI8658 six-axis IMU (accelerometer, gyroscope, temperature) five times a second.",
+  "repositories": [
+    {
+      "type": "composer",
+      "url": "https://repository.php-baremetal.com",
+      "canonical": true
+    }
+  ],
+  "require": {
+    "php-baremetal/conductor": "^1.1",
+    "php-baremetal/ext-sys": "^1.1.1",
+    "php-baremetal/ext-events": "^1.2",
+    "php-baremetal/ext-i2c": "^1.2",
+    "php-baremetal/imu-qmi8658": "^1.1.1"
+  },
+  "config": {
+    "allow-plugins": {
+      "php-baremetal/conductor": true
+    },
+    "platform": {
+      "php": "8.5.13"
+    }
+  },
+  "extra": {
+    "baremetal": {
+      "sdk": "esp32@^2.0",
+      "board": "generic-esp32s3-quad",
+      "runtime": "event-driven",
+      "storage": "embedded"
+    }
+  }
+}

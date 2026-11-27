@@ -1,0 +1,258 @@
+{
+  "_comment": "Bus vectors for the QST QMI8658 six-axis IMU (php-baremetal fork), shared by the tab model (frontend/src/simulation/qmi8658.ts, vitest) and the worker's copy (backend/app/services/esp32_i2c_slaves.py, pytest). The format is in README.md next to this file. Register facts are from the QMI8658A datasheet (QST, rev A), sections 7 and 8; the driver trace is php-baremetal/imu-qmi8658 src/qmi8658.c.",
+  "format": 1,
+  "device": "qmi8658",
+  "address": "6B",
+  "rules": {
+    "power_on": {
+      "00": "05",
+      "01": "7C",
+      "02": "20",
+      "4D": "80"
+    },
+    "writable": [
+      ["02", "14"]
+    ],
+    "reset": {
+      "60": "B0"
+    },
+    "auto_increment": {
+      "02": "40"
+    },
+    "big_endian": {
+      "02": "20"
+    },
+    "accel_enable": {
+      "08": "01"
+    },
+    "gyro_enable": {
+      "08": "02"
+    },
+    "data_ready": {
+      "2E": "03"
+    },
+    "accel_range": {
+      "03": "70"
+    },
+    "gyro_range": {
+      "04": "70"
+    },
+    "accel_lsb_per_g": [16384, 8192, 4096, 2048],
+    "gyro_lsb_per_dps": [2048, 1024, 512, 256, 128, 64, 32, 16],
+    "temp_lsb_per_c": 256,
+    "sample": [
+      ["33", "40"]
+    ]
+  },
+  "inputs": {
+    "accelX": 0,
+    "accelY": 0,
+    "accelZ": 1,
+    "gyroX": 0,
+    "gyroY": 0,
+    "gyroZ": 0,
+    "temp": 24
+  },
+  "vectors": [
+    {
+      "name": "power-on: WHO_AM_I 0x05, the revision, CTRL1 big-endian without auto-increment, reset done, both sensors off and nothing measured",
+      "spec": "QMI8658A datasheet 8, register map: default values",
+      "steps": [
+        {"op": "read", "reg": "00", "n": 1, "expect": "05"},
+        {"op": "read", "reg": "01", "n": 1, "expect": "7C"},
+        {"op": "read", "reg": "02", "n": 1, "expect": "20"},
+        {"op": "read", "reg": "4D", "n": 1, "expect": "80"},
+        {"op": "read", "reg": "08", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "2E", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "33", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "3A", "n": 1, "expect": "00"}
+      ]
+    },
+    {
+      "name": "without CTRL1.ADDR_AI the pointer does not move: a burst repeats one register",
+      "spec": "QMI8658A datasheet 8.2, CTRL1 bit 6 ADDR_AI",
+      "steps": [
+        {"op": "read", "reg": "00", "n": 3, "expect": "05 05 05"},
+        {"op": "write", "data": "02 40"},
+        {"op": "read", "reg": "00", "n": 3, "expect": "05 7C 40"}
+      ]
+    },
+    {
+      "name": "the php-baremetal driver: identity, configuration, then accel +-4 g, gyro +-512 dps and the temperature",
+      "spec": "QMI8658A datasheet 8.2-8.4 (CTRL2 aFS 001, CTRL3 gFS 101) and 8.7 (TEMP in 1/256 deg C)",
+      "driver": "php-baremetal/imu-qmi8658 src/qmi8658.c, qmi8658_init(), accel(), gyro(), temp()",
+      "steps": [
+        {"op": "read", "reg": "00", "n": 1, "expect": "05"},
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 00"},
+        {"op": "write", "data": "09 C0"},
+        {"op": "write", "data": "03 14"},
+        {"op": "write", "data": "04 54"},
+        {"op": "write", "data": "08 03"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 20"},
+        {"op": "read", "reg": "3B", "n": 6, "expect": "00*6"},
+        {"op": "read", "reg": "33", "n": 2, "expect": "00 18"},
+        {"op": "read", "reg": "35", "n": 12, "expect": "00 00 00 00 00 20 00*6"}
+      ]
+    },
+    {
+      "name": "the accelerometer's full scale: 1 g is 16384 counts at +-2 g and 2048 at +-16 g",
+      "spec": "QMI8658A datasheet 8.3, CTRL2 aFS",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "write", "data": "03 04"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 40"},
+        {"op": "write", "data": "03 34"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 08"}
+      ]
+    },
+    {
+      "name": "the gyroscope's full scale: 64 counts per deg/s at +-512, 16 at +-2048, signed",
+      "spec": "QMI8658A datasheet 8.4, CTRL3 gFS",
+      "steps": [
+        {"op": "inputs", "values": {"gyroX": 100, "gyroY": -100, "gyroZ": 0.5}},
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 02"},
+        {"op": "write", "data": "04 54"},
+        {"op": "read", "reg": "3B", "n": 6, "expect": "00 19 00 E7 20 00"},
+        {"op": "write", "data": "04 74"},
+        {"op": "read", "reg": "3B", "n": 6, "expect": "40 06 C0 F9 08 00"}
+      ]
+    },
+    {
+      "name": "big-endian output while CTRL1.BE is set, as at power-on",
+      "spec": "QMI8658A datasheet 8.2, CTRL1 bit 5 BE",
+      "steps": [
+        {"op": "write", "data": "02 60"},
+        {"op": "write", "data": "08 01"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 40 00"},
+        {"op": "read", "reg": "33", "n": 2, "expect": "18 00"}
+      ]
+    },
+    {
+      "name": "a reading beyond the full scale saturates the 16-bit word",
+      "spec": "QMI8658A datasheet 8.6: two's complement 16-bit outputs",
+      "steps": [
+        {"op": "inputs", "values": {"accelX": 16, "accelY": -16}},
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "read", "reg": "35", "n": 4, "expect": "FF 7F 00 80"}
+      ]
+    },
+    {
+      "name": "a burst is one sample: the panel moving in the middle of a read shows in the next one",
+      "spec": "QMI8658A datasheet 7.1: the output registers of one sample are read together",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "start", "rw": "w"},
+        {"op": "send", "data": "35"},
+        {"op": "start", "rw": "r"},
+        {"op": "recv", "n": 2, "expect": "00 00"},
+        {"op": "inputs", "values": {"accelX": 0.5}},
+        {"op": "recv", "n": 4, "expect": "00 00 00 40"},
+        {"op": "stop"},
+        {"op": "read", "reg": "35", "n": 2, "expect": "00 20"}
+      ]
+    },
+    {
+      "name": "a sensor turned off keeps what it last measured, and STATUS0 says which sensors sample",
+      "spec": "QMI8658A datasheet 8.5 (CTRL7 aEN, gEN) and 8.6 (STATUS0 aDA, gDA)",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 40"},
+        {"op": "read", "reg": "2E", "n": 1, "expect": "01"},
+        {"op": "inputs", "values": {"accelZ": -1}},
+        {"op": "write", "data": "08 00"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 40"},
+        {"op": "read", "reg": "2E", "n": 1, "expect": "00"},
+        {"op": "write", "data": "08 03"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 C0"},
+        {"op": "read", "reg": "2E", "n": 1, "expect": "03"}
+      ]
+    },
+    {
+      "name": "0xB0 to RESET is the power-on reset: the configuration and the outputs go, the panel's values stay",
+      "spec": "QMI8658A datasheet 8.9, RESET (0x60) and dQMI reset done (0x4D)",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 03"},
+        {"op": "write", "data": "03 14"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 20"},
+        {"op": "write", "data": "60 B0"},
+        {"op": "read", "reg": "02", "n": 1, "expect": "20"},
+        {"op": "read", "reg": "03", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "08", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "60", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "4D", "n": 1, "expect": "80"},
+        {"op": "read", "reg": "3A", "n": 1, "expect": "00"},
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "read", "reg": "35", "n": 6, "expect": "00 00 00 00 00 40"}
+      ]
+    },
+    {
+      "name": "another word in RESET does nothing",
+      "spec": "QMI8658A datasheet 8.9, RESET",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "60 B1"},
+        {"op": "read", "reg": "02", "n": 1, "expect": "40"}
+      ]
+    },
+    {
+      "name": "the identity, the status and the outputs are read-only",
+      "spec": "QMI8658A datasheet 8, register map: access",
+      "steps": [
+        {"op": "write", "data": "00 AA"},
+        {"op": "write", "data": "2E FF"},
+        {"op": "write", "data": "33 12"},
+        {"op": "read", "reg": "00", "n": 1, "expect": "05"},
+        {"op": "read", "reg": "2E", "n": 1, "expect": "00"},
+        {"op": "read", "reg": "33", "n": 1, "expect": "00"}
+      ]
+    },
+    {
+      "name": "with ADDR_AI a write counts up through the registers too",
+      "spec": "QMI8658A datasheet 6.4, I2C multiple-byte write",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "03 24 54"},
+        {"op": "read", "reg": "03", "n": 2, "expect": "24 54"}
+      ]
+    },
+    {
+      "name": "the pointer survives the STOP: a read in its own transaction starts where the write left it",
+      "spec": "QMI8658A datasheet 6.4, I2C read",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "write", "data": "35"},
+        {"op": "get", "n": 2, "expect": "00 00"},
+        {"op": "get", "n": 4, "expect": "00 00 00 40"}
+      ]
+    },
+    {
+      "name": "a temperature below zero is two's complement",
+      "spec": "QMI8658A datasheet 8.7, TEMP_L and TEMP_H",
+      "steps": [
+        {"op": "inputs", "values": {"temp": -10.5}},
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 01"},
+        {"op": "read", "reg": "33", "n": 2, "expect": "80 F5"}
+      ]
+    },
+    {
+      "name": "a copy of the registers is what a read beginning now would find",
+      "spec": "the register mirror of the Raspberry Pi relay (README, dump)",
+      "steps": [
+        {"op": "write", "data": "02 40"},
+        {"op": "write", "data": "08 03"},
+        {"op": "dump", "at": "2E", "expect": "03"},
+        {"op": "dump", "at": "33", "expect": "00 18 00 00 00 00 00 40 00*6"}
+      ]
+    }
+  ]
+}

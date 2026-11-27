@@ -7,6 +7,10 @@ import i2cClockPhp from './php-baremetal/i2c-clock/index.php?raw';
 import i2cClockComposer from './php-baremetal/i2c-clock/composer.json?raw';
 import buttonEventsPhp from './php-baremetal/button-events/index.php?raw';
 import buttonEventsComposer from './php-baremetal/button-events/composer.json?raw';
+import imuQmi8658Php from './php-baremetal/imu-qmi8658/index.php?raw';
+import imuQmi8658Composer from './php-baremetal/imu-qmi8658/composer.json?raw';
+import magMmc5603Php from './php-baremetal/mag-mmc5603/index.php?raw';
+import magMmc5603Composer from './php-baremetal/mag-mmc5603/composer.json?raw';
 
 /**
  * php-baremetal examples (php-baremetal fork).
@@ -172,6 +176,72 @@ export const phpBaremetalExamples: ExampleProject[] = [
       { id: 'rtc1-scl', start: { componentId: 'esp32-s3', pinName: '10' }, end: { componentId: 'rtc1', pinName: 'SCL' }, color: '#ff9800' },
       { id: 'rtc1-vcc', start: { componentId: 'esp32-s3', pinName: '3V3.1' }, end: { componentId: 'rtc1', pinName: 'VCC' }, color: '#ff0000' },
       { id: 'rtc1-gnd', start: { componentId: 'esp32-s3', pinName: 'GND.1' }, end: { componentId: 'rtc1', pinName: 'GND' }, color: '#000000' },
+    ],
+  },
+  {
+    id: 'php-baremetal-imu-qmi8658',
+    title: 'PHP on ESP32-S3: QMI8658 IMU',
+    description:
+      'PHP 8.5 on an ESP32-S3 reading a QMI8658 six-axis IMU over I²C with the ' +
+      'php-baremetal/imu-qmi8658 driver, event-driven: the chip is sampled at 50 Hz on core 1 ' +
+      'and a SamplesReady event prints acceleration in g and rotation in °/s. A setup()/loop() ' +
+      'version is in the comments. Press Run, then click the IMU and move its sliders.',
+    category: 'sensors',
+    difficulty: 'intermediate',
+    boardFilter: 'esp32-s3',
+    tags: ['php', 'php-baremetal', 'esp32-s3', 'i2c', 'imu', 'qmi8658', 'accelerometer', 'gyroscope', 'event-driven'],
+    boards: [
+      {
+        boardKind: 'esp32-s3',
+        x: 260,
+        y: 60,
+        files: [
+          { name: 'index.php', content: imuQmi8658Php },
+          { name: 'composer.json', content: imuQmi8658Composer },
+        ],
+        prebuiltFirmwareUrl: `${FW}/imu-qmi8658.bin`,
+      },
+    ],
+    code: '',
+    components: [{ type: 'velxio-qmi8658', id: 'imu1', x: 60, y: 140, properties: {} }],
+    wires: [
+      { id: 'imu1-sda', start: { componentId: 'esp32-s3', pinName: '11' }, end: { componentId: 'imu1', pinName: 'SDA' }, color: '#2196f3' },
+      { id: 'imu1-scl', start: { componentId: 'esp32-s3', pinName: '10' }, end: { componentId: 'imu1', pinName: 'SCL' }, color: '#ff9800' },
+      { id: 'imu1-vcc', start: { componentId: 'esp32-s3', pinName: '3V3.1' }, end: { componentId: 'imu1', pinName: 'VCC' }, color: '#ff0000' },
+      { id: 'imu1-gnd', start: { componentId: 'esp32-s3', pinName: 'GND.1' }, end: { componentId: 'imu1', pinName: 'GND' }, color: '#000000' },
+    ],
+  },
+  {
+    id: 'php-baremetal-mag-mmc5603',
+    title: 'PHP on ESP32-S3: MMC5603 compass',
+    description:
+      'PHP 8.5 on an ESP32-S3 reading an MMC5603NJ magnetometer over I²C with the ' +
+      'php-baremetal/mag-mmc5603 driver, event-driven: the chip is sampled at 20 Hz on core 1 ' +
+      'and a SamplesReady event prints the field in µT, the heading and the nearest cardinal point. ' +
+      'A setup()/loop() version is in the comments. Press Run, then click the magnetometer and move its sliders.',
+    category: 'sensors',
+    difficulty: 'intermediate',
+    boardFilter: 'esp32-s3',
+    tags: ['php', 'php-baremetal', 'esp32-s3', 'i2c', 'magnetometer', 'compass', 'mmc5603', 'mmc5603nj', 'event-driven'],
+    boards: [
+      {
+        boardKind: 'esp32-s3',
+        x: 260,
+        y: 60,
+        files: [
+          { name: 'index.php', content: magMmc5603Php },
+          { name: 'composer.json', content: magMmc5603Composer },
+        ],
+        prebuiltFirmwareUrl: `${FW}/mag-mmc5603.bin`,
+      },
+    ],
+    code: '',
+    components: [{ type: 'velxio-mmc5603', id: 'mag1', x: 60, y: 140, properties: {} }],
+    wires: [
+      { id: 'mag1-sda', start: { componentId: 'esp32-s3', pinName: '11' }, end: { componentId: 'mag1', pinName: 'SDA' }, color: '#2196f3' },
+      { id: 'mag1-scl', start: { componentId: 'esp32-s3', pinName: '10' }, end: { componentId: 'mag1', pinName: 'SCL' }, color: '#ff9800' },
+      { id: 'mag1-vcc', start: { componentId: 'esp32-s3', pinName: '3V3.1' }, end: { componentId: 'mag1', pinName: 'VCC' }, color: '#ff0000' },
+      { id: 'mag1-gnd', start: { componentId: 'esp32-s3', pinName: 'GND.1' }, end: { componentId: 'mag1', pinName: 'GND' }, color: '#000000' },
     ],
   },
   {

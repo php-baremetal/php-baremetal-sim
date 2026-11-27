@@ -36,7 +36,8 @@ try:
         DS1307Slave as _DS1307Slave, DS3231Slave as _DS3231Slave,
         I2CWriteSink as _I2CWriteSink, find_build_times as _find_build_times,
         rtc_slave as _rtc_slave, bmp280_slave as _bmp280_slave,
-        mpu6050_slave as _mpu6050_slave,
+        mpu6050_slave as _mpu6050_slave, qmi8658_slave as _qmi8658_slave,
+        mmc5603_slave as _mmc5603_slave,
     )
 except ImportError:
     import importlib.util as _ilu, pathlib as _pl, sys as _sys
@@ -52,6 +53,8 @@ except ImportError:
     _rtc_slave = _mod.rtc_slave
     _bmp280_slave = _mod.bmp280_slave
     _mpu6050_slave = _mod.mpu6050_slave
+    _qmi8658_slave = _mod.qmi8658_slave
+    _mmc5603_slave = _mod.mmc5603_slave
 
 _stdout_lock = threading.Lock()
 
@@ -199,6 +202,12 @@ def main() -> None:
             # (buses/models/bmp280.c), the twin otherwise, at the panel's values.
             addr = int(s.get('addr', 0x76))
             _i2c_slaves[addr] = _bmp280_slave(s)
+        elif stype == 'qmi8658':
+            slave = _qmi8658_slave(s)
+            _i2c_slaves[slave.addr] = slave
+        elif stype == 'mmc5603':
+            slave = _mmc5603_slave(s)
+            _i2c_slaves[slave.addr] = slave
         elif stype in ('ds1307', 'ds3231'):
             addr = int(s.get('addr', 0x68))
             # The record carries the tab's clock, and the panel's temperature
@@ -394,7 +403,7 @@ def main() -> None:
                     stype = rec.get('sensor_type', '')
                     slave = _i2c_slaves.get(addr)
                     try:
-                        if stype == 'bmp280' and slave is not None:
+                        if stype in ('bmp280', 'qmi8658', 'mmc5603') and slave is not None:
                             # Only what this update names, as for the MPU-6050.
                             slave.update(**cmd)
                         elif stype == 'mpu6050' and slave is not None and hasattr(slave, 'update'):

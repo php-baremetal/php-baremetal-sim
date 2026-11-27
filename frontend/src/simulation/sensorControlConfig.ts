@@ -235,6 +235,106 @@ export const SENSOR_CONTROLS: Record<string, SensorControlDef> = {
     ],
     defaultValues: { accelX: 0, accelY: 0, accelZ: 1, gyroX: 0, gyroY: 0, gyroZ: 0, temp: 24 },
   },
+  // ── QMI8658 six-axis IMU (php-baremetal fork) ─────────────────────────────
+  // The names of the MPU-6050's panel: g, deg/s and deg C at the chip. The
+  // ranges are the chip's widest full scales (+-16 g, +-2048 dps).
+  qmi8658: {
+    title: 'QMI8658 Accelerometer + Gyroscope',
+    controls: [
+      {
+        type: 'slider',
+        key: 'accelX',
+        label: 'X',
+        min: -16,
+        max: 16,
+        step: 0.01,
+        unit: 'g',
+        defaultValue: 0,
+        formatValue: oneDecimal,
+      },
+      {
+        type: 'slider',
+        key: 'accelY',
+        label: 'Y',
+        min: -16,
+        max: 16,
+        step: 0.01,
+        unit: 'g',
+        defaultValue: 0,
+        formatValue: oneDecimal,
+      },
+      {
+        type: 'slider',
+        key: 'accelZ',
+        label: 'Z',
+        min: -16,
+        max: 16,
+        step: 0.01,
+        unit: 'g',
+        defaultValue: 1,
+        formatValue: oneDecimal,
+      },
+      {
+        type: 'slider',
+        key: 'gyroX',
+        label: 'X',
+        min: -2048,
+        max: 2048,
+        step: 1,
+        unit: '°/sec',
+        defaultValue: 0,
+        formatValue: oneDecimal,
+      },
+      {
+        type: 'slider',
+        key: 'gyroY',
+        label: 'Y',
+        min: -2048,
+        max: 2048,
+        step: 1,
+        unit: '°/sec',
+        defaultValue: 0,
+        formatValue: oneDecimal,
+      },
+      {
+        type: 'slider',
+        key: 'gyroZ',
+        label: 'Z',
+        min: -2048,
+        max: 2048,
+        step: 1,
+        unit: '°/sec',
+        defaultValue: 0,
+        formatValue: oneDecimal,
+      },
+      {
+        type: 'slider',
+        key: 'temp',
+        label: 'Temperature',
+        min: -40,
+        max: 85,
+        step: 0.5,
+        unit: '°C',
+        defaultValue: 24,
+        formatValue: oneDecimal,
+      },
+    ],
+    defaultValues: { accelX: 0, accelY: 0, accelZ: 1, gyroX: 0, gyroY: 0, gyroZ: 0, temp: 24 },
+  },
+  // ── MMC5603NJ three-axis magnetometer (php-baremetal fork) ────────────────
+  // The field at the chip in uT, on the chip's axes (the chip reads +-3000;
+  // the sliders cover the Earth's field and a magnet nearby), and its
+  // temperature. Starts flat with x pointing north: heading 0.
+  mmc5603: {
+    title: 'MMC5603 Magnetometer',
+    controls: [
+      { type: 'slider', key: 'magX', label: 'X', min: -300, max: 300, step: 0.5, unit: 'µT', defaultValue: 20, formatValue: oneDecimal },
+      { type: 'slider', key: 'magY', label: 'Y', min: -300, max: 300, step: 0.5, unit: 'µT', defaultValue: 0, formatValue: oneDecimal },
+      { type: 'slider', key: 'magZ', label: 'Z', min: -300, max: 300, step: 0.5, unit: 'µT', defaultValue: -40, formatValue: oneDecimal },
+      { type: 'slider', key: 'temp', label: 'Temperature', min: -40, max: 85, step: 0.5, unit: '°C', defaultValue: 24, formatValue: oneDecimal },
+    ],
+    defaultValues: { magX: 20, magY: 0, magZ: -40, temp: 24 },
+  },
 
   // ── DHT22 Temperature / Humidity ──────────────────────────────────────────
   dht22: {

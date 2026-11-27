@@ -20,6 +20,7 @@ Run from the backend/ directory:
 """
 
 import calendar
+import math
 import json
 import sys
 import time
@@ -1231,6 +1232,137 @@ for _cls, _test, _vectors in ((DS1307Slave, TestDS1307Slave, DS1307_VECTORS),
         for _n, _vector in enumerate(_vectors['vectors'], start=1):
             setattr(_test, f'test_vector_{_n:02d}_{_flavour.replace("-", "_")}',
                     _rtc_vector_case(_cls, _vectors, _vector, _flavour))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# QMI8658 Slave Tests (php-baremetal fork)
+# ══════════════════════════════════════════════════════════════════════════════
+
+from app.services.esp32_i2c_slaves import (  # noqa: E402
+    QMI8658_INPUTS,
+    QMI8658_RULES,
+    QMI8658Slave,
+    qmi8658_slave,
+)
+
+QMI_VECTORS = json.loads(
+    (Path(__file__).parent.parent.parent / 'fixtures' / 'i2c-vectors' / 'qmi8658.json')
+    .read_text(encoding='utf-8'))
+QMI_ADDR = int(QMI_VECTORS['address'], 16)
+
+
+class TestQMI8658Slave(unittest.TestCase):
+
+    def test_rules_are_the_files(self):
+        self.assertEqual(rules_as_json(QMI8658_RULES), QMI_VECTORS['rules'])
+
+    def test_starts_from_the_values_the_vectors_start_from(self):
+        self.assertEqual(QMI8658_INPUTS, {k: float(v) for k, v in QMI_VECTORS['inputs'].items()})
+
+    def test_the_record_places_and_seeds_it(self):
+        slave = qmi8658_slave({'addr': 0x6A, 'accelX': '0.5', 'temp': 30, 'owner': 'imu1', 'pin': 7})
+        self.assertEqual(slave.addr, 0x6A)
+        self.assertEqual(slave.inputs()['accelX'], 0.5)
+        self.assertEqual(slave.inputs()['temp'], 30.0)
+        self.assertEqual(QMI8658Slave.address_of({'addr': 0x50}), 0x6B)
+        self.assertEqual(QMI8658Slave.address_of({}), 0x6B)
+
+    def test_the_driver_reads_one_g_at_rest(self):
+        """The php-baremetal driver's own arithmetic on what the chip answers."""
+        slave = QMI8658Slave()
+        i2c_write_reg(slave, 0x02, 0x40)
+        i2c_write_reg(slave, 0x03, 0x14)
+        i2c_write_reg(slave, 0x08, 0x03)
+        data = i2c_read_seq(slave, 0x35, 6)
+        z = int16(data[5], data[4])
+        self.assertAlmostEqual(z / 8192.0, 1.0)
+
+    def test_vector_file_is_there(self):
+        self.assertEqual(QMI_VECTORS['device'], 'qmi8658')
+        self.assertGreaterEqual(len(QMI_VECTORS['vectors']), 16)
+
+
+def _qmi_vector_case(vector: dict, flavour: str):
+    def case(self):
+        slave = QMI8658Slave(QMI_ADDR)
+        slave.update(**QMI_VECTORS['inputs'])
+        replay_vector(self, slave, vector, flavour)
+    case.__doc__ = f'{vector["name"]} ({flavour})'
+    return case
+
+
+for _flavour in BUS_FLAVOURS:
+    for _n, _vector in enumerate(QMI_VECTORS['vectors'], start=1):
+        setattr(TestQMI8658Slave,
+                f'test_vector_{_n:02d}_{_flavour.replace("-", "_")}',
+                _qmi_vector_case(_vector, _flavour))
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# MMC5603NJ Slave Tests (php-baremetal fork)
+# ══════════════════════════════════════════════════════════════════════════════
+
+from app.services.esp32_i2c_slaves import (  # noqa: E402
+    MMC5603_INPUTS,
+    MMC5603_RULES,
+    MMC5603Slave,
+    mmc5603_slave,
+)
+
+MMC_VECTORS = json.loads(
+    (Path(__file__).parent.parent.parent / 'fixtures' / 'i2c-vectors' / 'mmc5603.json')
+    .read_text(encoding='utf-8'))
+MMC_ADDR = int(MMC_VECTORS['address'], 16)
+
+
+class TestMMC5603Slave(unittest.TestCase):
+
+    def test_rules_are_the_files(self):
+        self.assertEqual(rules_as_json(MMC5603_RULES), MMC_VECTORS['rules'])
+
+    def test_starts_from_the_values_the_vectors_start_from(self):
+        self.assertEqual(MMC5603_INPUTS, {k: float(v) for k, v in MMC_VECTORS['inputs'].items()})
+
+    def test_the_record_places_and_seeds_it(self):
+        slave = mmc5603_slave({'addr': 0x30, 'magY': '12.5', 'temp': 30, 'owner': 'mag1', 'pin': 7})
+        self.assertEqual(slave.addr, 0x30)
+        self.assertEqual(slave.inputs()['magY'], 12.5)
+        self.assertEqual(slave.inputs()['temp'], 30.0)
+        self.assertEqual(MMC5603Slave.address_of({'addr': 0x50}), 0x30)
+
+    def test_the_driver_reads_the_field_and_the_heading(self):
+        """The php-baremetal driver's own arithmetic on what the chip answers."""
+        slave = MMC5603Slave()
+        slave.update(magX=0.0, magY=25.0, magZ=-40.0)
+        for reg, value in ((0x1A, 100), (0x1B, 0x80), (0x1D, 0x10)):
+            i2c_write_reg(slave, reg, value)
+        b = i2c_read_seq(slave, 0x00, 9)
+        axes = [((b[2 * i] << 12) | (b[2 * i + 1] << 4) | (b[6 + i] >> 4)) for i in range(3)]
+        x, y, z = [(n - 524288) * 0.00625 for n in axes]
+        self.assertAlmostEqual(x, 0.0)
+        self.assertAlmostEqual(y, 25.0)
+        self.assertAlmostEqual(z, -40.0)
+        self.assertAlmostEqual(math.degrees(math.atan2(y, x)) % 360, 90.0)
+
+    def test_vector_file_is_there(self):
+        self.assertEqual(MMC_VECTORS['device'], 'mmc5603')
+        self.assertGreaterEqual(len(MMC_VECTORS['vectors']), 16)
+
+
+def _mmc_vector_case(vector: dict, flavour: str):
+    def case(self):
+        slave = MMC5603Slave(MMC_ADDR)
+        slave.update(**MMC_VECTORS['inputs'])
+        replay_vector(self, slave, vector, flavour)
+    case.__doc__ = f'{vector["name"]} ({flavour})'
+    return case
+
+
+for _flavour in BUS_FLAVOURS:
+    for _n, _vector in enumerate(MMC_VECTORS['vectors'], start=1):
+        setattr(TestMMC5603Slave,
+                f'test_vector_{_n:02d}_{_flavour.replace("-", "_")}',
+                _mmc_vector_case(_vector, _flavour))
 
 
 # ── Runner ────────────────────────────────────────────────────────────────────

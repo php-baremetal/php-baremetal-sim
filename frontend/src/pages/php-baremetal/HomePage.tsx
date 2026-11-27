@@ -60,7 +60,7 @@ const BENCH: { name: string; parts: string; pkg: string; status: Status }[] = [
   { name: 'GPIO', parts: 'LEDs, push buttons', pkg: 'ext-gpio', status: 'ok' },
   { name: 'Interrupts', parts: 'Button edges delivered as events (event-driven runtime)', pkg: 'ext-events · watch_gpio()', status: 'ok' },
   { name: 'Serial', parts: 'Serial monitor (UART0)', pkg: 'echo · print', status: 'ok' },
-  { name: 'I²C', parts: 'DS3231 real-time clock; the bench also emulates BMP280 and MPU6050', pkg: 'ext-i2c', status: 'ok' },
+  { name: 'I²C', parts: 'DS3231 real-time clock, QMI8658 IMU, MMC5603 magnetometer; the bench also emulates BMP280 and MPU6050', pkg: 'ext-i2c · imu-qmi8658 · mag-mmc5603', status: 'ok' },
   { name: 'SPI', parts: 'ST77916 round display', pkg: 'ext-spi + driver', status: 'wip' },
   { name: 'Addressable LEDs', parts: 'WS2812 needs the RMT peripheral, which the emulated ESP32-S3 does not have yet', pkg: 'ext-led + led-ws2812', status: 'no' },
   { name: 'WiFi / web', parts: 'The emulated ESP32-S3 has no radio', pkg: 'ext-wifi · ext-web', status: 'no' },

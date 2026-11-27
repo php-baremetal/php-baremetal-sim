@@ -1,0 +1,762 @@
+{
+  "_comment": "Bus vectors for the MEMSIC MMC5603NJ three-axis magnetometer (php-baremetal fork), shared by the tab model (frontend/src/simulation/mmc5603.ts, vitest) and the worker's copy (backend/app/services/esp32_i2c_slaves.py, pytest). The format is in README.md next to this file. Register facts are from the MMC5603NJ datasheet (MEMSIC, rev B); the driver trace is php-baremetal/mag-mmc5603 src/mmc5603.c.",
+  "format": 1,
+  "device": "mmc5603",
+  "address": "30",
+  "rules": {
+    "power_on": {
+      "18": "10",
+      "39": "10"
+    },
+    "write_only": [
+      [
+        "1A",
+        "20"
+      ]
+    ],
+    "take_mag": {
+      "1B": "01"
+    },
+    "take_temp": {
+      "1B": "02"
+    },
+    "cmm_freq_en": {
+      "1B": "80"
+    },
+    "soft_reset": {
+      "1C": "80"
+    },
+    "cmm_en": {
+      "1D": "10"
+    },
+    "mag_done": {
+      "18": "40"
+    },
+    "temp_done": {
+      "18": "80"
+    },
+    "zero": 524288,
+    "ut_per_count": 0.00625,
+    "temp_c_per_count": 0.8,
+    "temp_min_c": -75,
+    "sample": [
+      [
+        "00",
+        "09"
+      ]
+    ]
+  },
+  "inputs": {
+    "magX": 20,
+    "magY": 0,
+    "magZ": -40,
+    "temp": 24
+  },
+  "vectors": [
+    {
+      "name": "power-on: product ID 0x10, OTP read done, nothing measured, the control registers read 0",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.1, register map: reset values",
+      "steps": [
+        {
+          "op": "read",
+          "reg": "39",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 10,
+          "expect": "00*10"
+        },
+        {
+          "op": "read",
+          "reg": "1A",
+          "n": 4,
+          "expect": "00*4"
+        }
+      ]
+    },
+    {
+      "name": "the php-baremetal driver: identity, reset, SET/RESET, 100 Hz continuous mode, the field, then a temperature outside continuous mode and back",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.2-9.5",
+      "driver": "php-baremetal/mag-mmc5603 src/mmc5603.c, mmc5603_init(), mag(), heading(), temp()",
+      "steps": [
+        {
+          "op": "read",
+          "reg": "39",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "write",
+          "data": "1C 80"
+        },
+        {
+          "op": "write",
+          "data": "1B 08"
+        },
+        {
+          "op": "write",
+          "data": "1B 10"
+        },
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 9,
+          "expect": "80 C8 80 00 7E 70 00 00 00"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 9,
+          "expect": "80 C8 80 00 7E 70 00 00 00"
+        },
+        {
+          "op": "write",
+          "data": "1D 00"
+        },
+        {
+          "op": "write",
+          "data": "1B 02"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "D0"
+        },
+        {
+          "op": "read",
+          "reg": "09",
+          "n": 1,
+          "expect": "7C"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 9,
+          "expect": "80 C8 80 00 7E 70 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "Take_meas_M measures once: the outputs hold until the next command",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.3, Internal Control 0 bit 0",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1B 01"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 9,
+          "expect": "80 C8 80 00 7E 70 00 00 00"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "50"
+        },
+        {
+          "op": "inputs",
+          "values": {
+            "magX": -20
+          }
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 2,
+          "expect": "80 C8"
+        },
+        {
+          "op": "write",
+          "data": "1B 01"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 2,
+          "expect": "7F 38"
+        }
+      ]
+    },
+    {
+      "name": "in continuous mode every read finds the field as it is now",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.5, Internal Control 2 Cmm_en",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 2,
+          "expect": "80 C8"
+        },
+        {
+          "op": "inputs",
+          "values": {
+            "magX": -20
+          }
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 2,
+          "expect": "7F 38"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "50"
+        }
+      ]
+    },
+    {
+      "name": "continuous mode samples only with an ODR and Cmm_freq_en set after it",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.3 (Cmm_freq_en) and 9.2 (ODR)",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 3,
+          "expect": "00*3"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "write",
+          "data": "1A 00"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 1,
+          "expect": "00"
+        },
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 1,
+          "expect": "00"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 1,
+          "expect": "80"
+        }
+      ]
+    },
+    {
+      "name": "a burst is one sample: the panel moving in the middle of a read shows in the next one",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.1: the output registers of one measurement are read together",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "start",
+          "rw": "w"
+        },
+        {
+          "op": "send",
+          "data": "00"
+        },
+        {
+          "op": "start",
+          "rw": "r"
+        },
+        {
+          "op": "recv",
+          "n": 2,
+          "expect": "80 C8"
+        },
+        {
+          "op": "inputs",
+          "values": {
+            "magX": -20
+          }
+        },
+        {
+          "op": "recv",
+          "n": 4,
+          "expect": "80 00 7E 70"
+        },
+        {
+          "op": "stop"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 2,
+          "expect": "7F 38"
+        }
+      ]
+    },
+    {
+      "name": "20-bit outputs: the low nibble of each axis in Xout2/Yout2/Zout2, saturation at both ends",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.1, Xout0-Zout2",
+      "steps": [
+        {
+          "op": "inputs",
+          "values": {
+            "magX": 0.0125,
+            "magY": -0.00625,
+            "magZ": 3300
+          }
+        },
+        {
+          "op": "write",
+          "data": "1B 01"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 9,
+          "expect": "80 00 7F FF FF FF 20 F0 F0"
+        },
+        {
+          "op": "inputs",
+          "values": {
+            "magZ": -3300
+          }
+        },
+        {
+          "op": "write",
+          "data": "1B 01"
+        },
+        {
+          "op": "read",
+          "reg": "04",
+          "n": 2,
+          "expect": "00 00"
+        },
+        {
+          "op": "read",
+          "reg": "08",
+          "n": 1,
+          "expect": "00"
+        }
+      ]
+    },
+    {
+      "name": "Take_meas_T: 0.8 deg C a count from -75 deg C, saturated to the byte",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.1, Tout",
+      "steps": [
+        {
+          "op": "inputs",
+          "values": {
+            "temp": -10
+          }
+        },
+        {
+          "op": "write",
+          "data": "1B 02"
+        },
+        {
+          "op": "read",
+          "reg": "09",
+          "n": 1,
+          "expect": "51"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "90"
+        },
+        {
+          "op": "inputs",
+          "values": {
+            "temp": -80
+          }
+        },
+        {
+          "op": "write",
+          "data": "1B 02"
+        },
+        {
+          "op": "read",
+          "reg": "09",
+          "n": 1,
+          "expect": "00"
+        },
+        {
+          "op": "inputs",
+          "values": {
+            "temp": 150
+          }
+        },
+        {
+          "op": "write",
+          "data": "1B 02"
+        },
+        {
+          "op": "read",
+          "reg": "09",
+          "n": 1,
+          "expect": "FF"
+        }
+      ]
+    },
+    {
+      "name": "no temperature in continuous mode",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.3, Take_meas_T; the driver leaves continuous mode for it",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "write",
+          "data": "1B 02"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "50"
+        },
+        {
+          "op": "read",
+          "reg": "09",
+          "n": 1,
+          "expect": "00"
+        }
+      ]
+    },
+    {
+      "name": "Sw_reset is the power-on reset: the configuration and the outputs go, the panel's values stay",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.4, Internal Control 1 bit 7",
+      "steps": [
+        {
+          "op": "inputs",
+          "values": {
+            "magX": -20
+          }
+        },
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 1,
+          "expect": "7F"
+        },
+        {
+          "op": "write",
+          "data": "1C 80"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 10,
+          "expect": "00*10"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "read",
+          "reg": "39",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 1,
+          "expect": "00"
+        },
+        {
+          "op": "write",
+          "data": "1B 01"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 2,
+          "expect": "7F 38"
+        }
+      ]
+    },
+    {
+      "name": "SET and RESET pulses change no register",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.3, Do_Set and Do_Reset",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1B 08"
+        },
+        {
+          "op": "write",
+          "data": "1B 10"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 3,
+          "expect": "00*3"
+        }
+      ]
+    },
+    {
+      "name": "the control registers take a write and read 0",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.1, register map: ODR, Internal Control 0-2 and the thresholds are write-only",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "write",
+          "data": "1C 03"
+        },
+        {
+          "op": "write",
+          "data": "1E 55"
+        },
+        {
+          "op": "read",
+          "reg": "1A",
+          "n": 4,
+          "expect": "00*4"
+        },
+        {
+          "op": "read",
+          "reg": "1E",
+          "n": 1,
+          "expect": "00"
+        }
+      ]
+    },
+    {
+      "name": "the identity, the status and the outputs are read-only",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 9.1, register map: access",
+      "steps": [
+        {
+          "op": "write",
+          "data": "00 AA"
+        },
+        {
+          "op": "write",
+          "data": "39 FF"
+        },
+        {
+          "op": "write",
+          "data": "18 FF"
+        },
+        {
+          "op": "write",
+          "data": "09 55"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 1,
+          "expect": "00"
+        },
+        {
+          "op": "read",
+          "reg": "39",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "read",
+          "reg": "18",
+          "n": 1,
+          "expect": "10"
+        },
+        {
+          "op": "read",
+          "reg": "09",
+          "n": 1,
+          "expect": "00"
+        }
+      ]
+    },
+    {
+      "name": "a write counts up through the registers: ODR, Control 0, 1 and 2 in one burst",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 8, I2C multiple-byte write",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64 80 00 10"
+        },
+        {
+          "op": "read",
+          "reg": "00",
+          "n": 9,
+          "expect": "80 C8 80 00 7E 70 00 00 00"
+        }
+      ]
+    },
+    {
+      "name": "the pointer survives the STOP: a read in its own transaction starts where the last one left it",
+      "spec": "MMC5603NJ datasheet (MEMSIC, rev B) 8, I2C read",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1B 01"
+        },
+        {
+          "op": "write",
+          "data": "00"
+        },
+        {
+          "op": "get",
+          "n": 3,
+          "expect": "80 C8 80"
+        },
+        {
+          "op": "get",
+          "n": 3,
+          "expect": "00 7E 70"
+        }
+      ]
+    },
+    {
+      "name": "a copy of the registers is what a read beginning now would find",
+      "spec": "the register mirror of the Raspberry Pi relay (README, dump)",
+      "steps": [
+        {
+          "op": "write",
+          "data": "1A 64"
+        },
+        {
+          "op": "write",
+          "data": "1B 80"
+        },
+        {
+          "op": "write",
+          "data": "1D 10"
+        },
+        {
+          "op": "dump",
+          "at": "00",
+          "expect": "80 C8 80 00 7E 70 00 00 00 00"
+        },
+        {
+          "op": "dump",
+          "at": "18",
+          "expect": "50"
+        },
+        {
+          "op": "dump",
+          "at": "39",
+          "expect": "10"
+        }
+      ]
+    }
+  ]
+}

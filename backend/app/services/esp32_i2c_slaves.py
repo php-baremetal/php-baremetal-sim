@@ -1419,6 +1419,381 @@ class BMP280Slave:
         self._latch_due = False
 
 
+# ── QMI8658 six-axis IMU (php-baremetal fork) ────────────────────────────────
+
+# What the QMI8658 does with a byte written to it and how it turns motion into
+# counts, as one table. It is QMI8658_RULES of the tab model
+# (frontend/src/simulation/qmi8658.ts) and the `rules` of
+# test/fixtures/i2c-vectors/qmi8658.json, which the tests hold both copies
+# against. Register map of the QMI8658A datasheet (QST, rev A), sections 7-8.
+QMI8658_RULES = {
+    # WHO_AM_I 0x05, REVISION_ID, CTRL1 (big-endian output, no auto-increment)
+    # and dQMI's "reset done" byte, which drivers poll after a soft reset.
+    'power_on': {0x00: 0x05, 0x01: 0x7C, 0x02: 0x20, 0x4D: 0x80},
+    # CTRL1-CTRL9, the four CAL words, FIFO_WTM_TH and FIFO_CTRL.
+    'writable': ((0x02, 0x14),),
+    # The soft reset: this word in RESET runs the power-on reset; RESET reads 0.
+    'reset': {0x60: 0xB0},
+    # CTRL1: the pointer counts up through a burst only with ADDR_AI; BE swaps
+    # the two bytes of every 16-bit output word.
+    'auto_increment': {0x02: 0x40},
+    'big_endian': {0x02: 0x20},
+    # CTRL7: a sensor that is off keeps its output registers where they were.
+    'accel_enable': {0x08: 0x01},
+    'gyro_enable': {0x08: 0x02},
+    # STATUS0: aDA and gDA, up while the sensor samples (it does at its ODR).
+    'data_ready': {0x2E: 0x03},
+    # aFS in CTRL2 and gFS in CTRL3, and the counts of each setting.
+    'accel_range': {0x03: 0x70},
+    'gyro_range': {0x04: 0x70},
+    'accel_lsb_per_g': (16384, 8192, 4096, 2048),
+    'gyro_lsb_per_dps': (2048, 1024, 512, 256, 128, 64, 32, 16),
+    'temp_lsb_per_c': 256,
+    # TEMP_L .. GZ_H: temperature, accelerometer x y z, gyroscope x y z.
+    'sample': ((0x33, 0x40),),
+}
+
+# Acceleration (g), angular rate (deg/s) and temperature (deg C) at the chip,
+# under the names of the panel's sliders, which the record and its updates
+# carry. Where the panel starts: flat on the desk.
+QMI8658_INPUTS = {'accelX': 0.0, 'accelY': 0.0, 'accelZ': 1.0,
+                  'gyroX': 0.0, 'gyroY': 0.0, 'gyroZ': 0.0, 'temp': 24.0}
+
+_QMI_CTRL1 = 0x02
+_QMI_RESET = 0x60
+_QMI_RESET_WORD = QMI8658_RULES['reset'][_QMI_RESET]
+_QMI_AI = QMI8658_RULES['auto_increment'][_QMI_CTRL1]
+_QMI_BE = QMI8658_RULES['big_endian'][_QMI_CTRL1]
+_QMI_CTRL7 = 0x08
+_QMI_AEN = QMI8658_RULES['accel_enable'][_QMI_CTRL7]
+_QMI_GEN = QMI8658_RULES['gyro_enable'][_QMI_CTRL7]
+_QMI_STATUS0 = 0x2E
+_QMI_CTRL2 = 0x03
+_QMI_CTRL3 = 0x04
+_QMI_FS = QMI8658_RULES['accel_range'][_QMI_CTRL2]
+_QMI_WRITABLE = QMI8658_RULES['writable'][0]
+_QMI_SAMPLE_FIRST, _QMI_SAMPLE_LAST = QMI8658_RULES['sample'][0]
+
+
+def _qmi_counts(value: float, lsb: int) -> int:
+    """A reading in counts, saturated to the 16-bit word. Half a count rounds
+    up, as Math.round does in the tab (round() would send x.5 to even)."""
+    n = _math.floor(value * lsb + 0.5)
+    return max(-32768, min(32767, n))
+
+
+class QMI8658Slave:
+    """QMI8658 (address 0x6B with SA0 high, 0x6A with it low), modelled where
+    a driver can tell the difference from the chip. The twin of VirtualQMI8658
+    in the tab: both replay test/fixtures/i2c-vectors/qmi8658.json.
+
+      - It powers on with both sensors off: the output registers hold 0 until
+        the sketch enables one in CTRL7, and a sensor turned off again keeps
+        what it last measured.
+      - Output words are big-endian until the sketch clears CTRL1.BE, and the
+        pointer counts up through a burst only once it sets CTRL1.ADDR_AI.
+      - A burst is answered from one sample, taken when the read begins, in
+        the full scale CTRL2 and CTRL3 select.
+      - 0xB0 written to RESET is the power-on reset; the panel's values are
+        the world around the chip and survive it.
+    """
+
+    def __init__(self, addr: int = 0x6B):
+        self.addr = addr
+        self.regs = bytearray(256)
+        self.reg_ptr = 0
+        self.first_byte = True
+        self._inputs = dict(QMI8658_INPUTS)
+        self._latch_due = True
+        self._power_on()
+
+    @staticmethod
+    def address_of(record: dict) -> int:
+        try:
+            addr = int(record.get('addr', 0x6B))
+        except (TypeError, ValueError):
+            return 0x6B
+        return addr if addr in (0x6A, 0x6B) else 0x6B
+
+    def _power_on(self) -> None:
+        for reg in range(len(self.regs)):
+            self.regs[reg] = 0
+        for reg, value in QMI8658_RULES['power_on'].items():
+            self.regs[reg] = value
+
+    def update(self, **inputs) -> None:
+        """The panel moved: only the values it names change, and no register
+        does until the next read. Whatever else the record carries, and
+        anything that is not a finite number, is left out."""
+        for name in QMI8658_INPUTS:
+            if name in inputs:
+                value = _bmp_number(inputs[name])
+                if value is not None:
+                    self._inputs[name] = value
+
+    def inputs(self) -> dict:
+        return dict(self._inputs)
+
+    def _sample_into(self, regs: bytearray) -> None:
+        enabled = regs[_QMI_CTRL7] & (_QMI_AEN | _QMI_GEN)
+        regs[_QMI_STATUS0] = enabled
+        if not enabled:
+            return
+        accel_lsb = QMI8658_RULES['accel_lsb_per_g'][((regs[_QMI_CTRL2] & _QMI_FS) >> 4) & 0x03]
+        gyro_lsb = QMI8658_RULES['gyro_lsb_per_dps'][(regs[_QMI_CTRL3] & _QMI_FS) >> 4]
+        words = {0x33: _qmi_counts(self._inputs['temp'], QMI8658_RULES['temp_lsb_per_c'])}
+        if enabled & _QMI_AEN:
+            for i, axis in enumerate(('accelX', 'accelY', 'accelZ')):
+                words[0x35 + 2 * i] = _qmi_counts(self._inputs[axis], accel_lsb)
+        if enabled & _QMI_GEN:
+            for i, axis in enumerate(('gyroX', 'gyroY', 'gyroZ')):
+                words[0x3B + 2 * i] = _qmi_counts(self._inputs[axis], gyro_lsb)
+        big = regs[_QMI_CTRL1] & _QMI_BE
+        for reg, word in words.items():
+            lo, hi = word & 0xFF, (word >> 8) & 0xFF
+            regs[reg], regs[reg + 1] = (hi, lo) if big else (lo, hi)
+
+    def dump_registers(self) -> bytearray:
+        """The registers as a read beginning now would find them."""
+        out = bytearray(self.regs)
+        self._sample_into(out)
+        return out
+
+    def _latch(self) -> None:
+        self._sample_into(self.regs)
+        self._latch_due = False
+
+    def _advance(self) -> None:
+        if self.regs[_QMI_CTRL1] & _QMI_AI:
+            self.reg_ptr = (self.reg_ptr + 1) & 0xFF
+
+    def handle_event(self, event: int) -> int:
+        op = event & 0xFF
+        data = (event >> 8) & 0xFF
+        if op in (I2C_START_RECV, I2C_START_SEND):
+            self.first_byte = True
+            if op == I2C_START_RECV:
+                self._latch()
+            return 0
+        if op == I2C_WRITE:
+            self._latch_due = True
+            if self.first_byte:
+                self.reg_ptr = data
+                self.first_byte = False
+                return 0
+            reg = self.reg_ptr
+            if reg == _QMI_RESET:
+                if data == _QMI_RESET_WORD:
+                    self._power_on()
+            elif _QMI_WRITABLE[0] <= reg <= _QMI_WRITABLE[1]:
+                self.regs[reg] = data
+            self._advance()
+            return 0
+        if op == I2C_READ:
+            if self._latch_due:
+                self._latch()
+            value = self.regs[self.reg_ptr]
+            self._advance()
+            return value
+        # I2C_FINISH, I2C_NACK, unknown: the pointer survives into the next
+        # transaction, the repeated START of a write-then-read included.
+        self.first_byte = True
+        self._latch_due = True
+        return 0
+
+
+# ── MMC5603NJ three-axis magnetometer (php-baremetal fork) ──────────────────
+
+# What the MMC5603NJ does with a byte written to it and how it turns a field
+# into counts, as one table. It is MMC5603_RULES of the tab model
+# (frontend/src/simulation/mmc5603.ts) and the `rules` of
+# test/fixtures/i2c-vectors/mmc5603.json, which the tests hold both copies
+# against. Register map of the MMC5603NJ datasheet (MEMSIC, rev B), section 9.
+MMC5603_RULES = {
+    # Product ID 0x10, and Status1 with OTP_read_done: the chip has read its
+    # trim at power-on. Every output reads 0 until something is measured.
+    'power_on': {0x18: 0x10, 0x39: 0x10},
+    # ODR, Internal Control 0-2 and the self-test thresholds: the chip takes
+    # them, and they read 0.
+    'write_only': ((0x1A, 0x20),),
+    # Internal Control 0 (commands; each bit acts once and clears itself).
+    'take_mag': {0x1B: 0x01},
+    'take_temp': {0x1B: 0x02},
+    'cmm_freq_en': {0x1B: 0x80},
+    # Internal Control 1: Sw_reset is the power-on reset.
+    'soft_reset': {0x1C: 0x80},
+    # Internal Control 2: continuous mode, which samples on its own only with
+    # an ODR and once Cmm_freq_en has worked the period out of it.
+    'cmm_en': {0x1D: 0x10},
+    # Status1: Meas_M_Done, Meas_T_Done.
+    'mag_done': {0x18: 0x40},
+    'temp_done': {0x18: 0x80},
+    # 20-bit unsigned outputs, offset by the mid-scale; 0.00625 uT a count.
+    'zero': 524288,
+    'ut_per_count': 0.00625,
+    # Tout: 0.8 deg C a count from -75 deg C.
+    'temp_c_per_count': 0.8,
+    'temp_min_c': -75,
+    # Xout0 .. Zout2 and Tout.
+    'sample': ((0x00, 0x09),),
+}
+
+# The field at the chip (uT, chip axes) and its temperature (deg C), under the
+# names of the panel's sliders. Where the panel starts: flat, x pointing north
+# in a mid-latitude field (down-pointing z).
+MMC5603_INPUTS = {'magX': 20.0, 'magY': 0.0, 'magZ': -40.0, 'temp': 24.0}
+
+_MMC_STATUS = 0x18
+_MMC_ODR = 0x1A
+_MMC_CTRL0 = 0x1B
+_MMC_CTRL1 = 0x1C
+_MMC_CTRL2 = 0x1D
+_MMC_TOUT = 0x09
+_MMC_WRITE_ONLY = MMC5603_RULES['write_only'][0]
+_MMC_TAKE_M = MMC5603_RULES['take_mag'][_MMC_CTRL0]
+_MMC_TAKE_T = MMC5603_RULES['take_temp'][_MMC_CTRL0]
+_MMC_FREQ_EN = MMC5603_RULES['cmm_freq_en'][_MMC_CTRL0]
+_MMC_SW_RESET = MMC5603_RULES['soft_reset'][_MMC_CTRL1]
+_MMC_CMM_EN = MMC5603_RULES['cmm_en'][_MMC_CTRL2]
+_MMC_M_DONE = MMC5603_RULES['mag_done'][_MMC_STATUS]
+_MMC_T_DONE = MMC5603_RULES['temp_done'][_MMC_STATUS]
+
+
+def _mmc_counts(value: float) -> int:
+    """A field in counts, offset and saturated to the 20-bit output. Half a
+    count rounds up, as Math.floor(x + 0.5) does in the tab."""
+    n = _math.floor(value / MMC5603_RULES['ut_per_count'] + 0.5) + MMC5603_RULES['zero']
+    return max(0, min(0xFFFFF, n))
+
+
+def _mmc_tout(value: float) -> int:
+    n = _math.floor((value - MMC5603_RULES['temp_min_c']) / MMC5603_RULES['temp_c_per_count'] + 0.5)
+    return max(0, min(0xFF, n))
+
+
+class MMC5603Slave:
+    """MMC5603NJ (fixed address 0x30), modelled where a driver can tell the
+    difference from the chip. The twin of VirtualMMC5603 in the tab: both
+    replay test/fixtures/i2c-vectors/mmc5603.json.
+
+      - The pointer counts up through every read and write burst.
+      - Take_meas_M measures once, then the outputs hold. In continuous mode
+        (Cmm_en, with an ODR and Cmm_freq_en) a burst is answered from one
+        sample, taken when the read begins.
+      - Take_meas_T measures the temperature, outside continuous mode only.
+      - The control registers take what is written and read 0; Sw_reset is
+        the power-on reset. The panel's values are the world around the chip
+        and survive it.
+    """
+
+    def __init__(self, addr: int = 0x30):
+        self.addr = 0x30
+        self.regs = bytearray(256)
+        self.reg_ptr = 0
+        self.first_byte = True
+        self._inputs = dict(MMC5603_INPUTS)
+        self._latch_due = True
+        self._power_on()
+
+    @staticmethod
+    def address_of(record: dict) -> int:
+        return 0x30
+
+    def _power_on(self) -> None:
+        for reg in range(len(self.regs)):
+            self.regs[reg] = 0
+        for reg, value in MMC5603_RULES['power_on'].items():
+            self.regs[reg] = value
+        self._odr = 0
+        self._ctrl2 = 0
+        self._period = False
+
+    def update(self, **inputs) -> None:
+        """The panel moved: only the finite values it names change, and no
+        register does until the chip measures again."""
+        for name in MMC5603_INPUTS:
+            if name in inputs:
+                value = _bmp_number(inputs[name])
+                if value is not None:
+                    self._inputs[name] = value
+
+    def inputs(self) -> dict:
+        return dict(self._inputs)
+
+    def _continuous(self) -> bool:
+        return bool(self._ctrl2 & _MMC_CMM_EN) and self._odr != 0 and self._period
+
+    def _measure_into(self, regs: bytearray) -> None:
+        for i, axis in enumerate(('magX', 'magY', 'magZ')):
+            n = _mmc_counts(self._inputs[axis])
+            regs[2 * i] = (n >> 12) & 0xFF
+            regs[2 * i + 1] = (n >> 4) & 0xFF
+            regs[6 + i] = (n & 0x0F) << 4
+        regs[_MMC_STATUS] |= _MMC_M_DONE
+
+    def dump_registers(self) -> bytearray:
+        """The registers as a read beginning now would find them."""
+        out = bytearray(self.regs)
+        if self._continuous():
+            self._measure_into(out)
+        return out
+
+    def _latch(self) -> None:
+        if self._continuous():
+            self._measure_into(self.regs)
+        self._latch_due = False
+
+    def _write(self, reg: int, data: int) -> None:
+        if reg == _MMC_ODR:
+            self._odr = data
+        elif reg == _MMC_CTRL0:
+            if data & _MMC_FREQ_EN:
+                self._period = self._odr != 0
+            if data & _MMC_TAKE_M:
+                self._measure_into(self.regs)
+            if data & _MMC_TAKE_T and not self._continuous():
+                self.regs[_MMC_TOUT] = _mmc_tout(self._inputs['temp'])
+                self.regs[_MMC_STATUS] |= _MMC_T_DONE
+        elif reg == _MMC_CTRL1:
+            if data & _MMC_SW_RESET:
+                self._power_on()
+        elif reg == _MMC_CTRL2:
+            self._ctrl2 = data
+        # The other write-only registers (self-test thresholds) and the
+        # read-only ones take nothing a driver could read back.
+
+    def handle_event(self, event: int) -> int:
+        op = event & 0xFF
+        data = (event >> 8) & 0xFF
+        if op in (I2C_START_RECV, I2C_START_SEND):
+            self.first_byte = True
+            if op == I2C_START_RECV:
+                self._latch()
+            return 0
+        if op == I2C_WRITE:
+            self._latch_due = True
+            if self.first_byte:
+                self.reg_ptr = data
+                self.first_byte = False
+                return 0
+            self._write(self.reg_ptr, data)
+            self.reg_ptr = (self.reg_ptr + 1) & 0xFF
+            return 0
+        if op == I2C_READ:
+            if self._latch_due:
+                self._latch()
+            reg = self.reg_ptr
+            in_write_only = _MMC_WRITE_ONLY[0] <= reg <= _MMC_WRITE_ONLY[1]
+            value = 0 if in_write_only else self.regs[reg]
+            self.reg_ptr = (self.reg_ptr + 1) & 0xFF
+            return value
+        # I2C_FINISH, I2C_NACK, unknown: the pointer survives into the next
+        # transaction, the repeated START of a write-then-read included.
+        self.first_byte = True
+        self._latch_due = True
+        return 0
+
+
 # ── DS1307 / DS3231 Real-Time Clock ──────────────────────────────────────────
 
 # What the two clock chips do with a byte written to them, as tables. They are
@@ -2164,6 +2539,23 @@ def bmp280_slave(record: dict):
     if compiled is not None:
         return compiled
     slave = BMP280Slave(int(record.get('addr', 0x76)))
+    slave.update(**record)
+    return slave
+
+
+def qmi8658_slave(record: dict):
+    """The worker's copy of a QMI8658, from the part's record, at the address
+    the tab resolved (0x6B or 0x6A) and already at the panel's values. There
+    is no compiled model of this chip: the twin answers."""
+    slave = QMI8658Slave(QMI8658Slave.address_of(record))
+    slave.update(**record)
+    return slave
+
+def mmc5603_slave(record: dict):
+    """The worker's copy of an MMC5603NJ, from the part's record, at 0x30 and
+    already at the panel's values. There is no compiled model of this chip:
+    the twin answers."""
+    slave = MMC5603Slave()
     slave.update(**record)
     return slave
 

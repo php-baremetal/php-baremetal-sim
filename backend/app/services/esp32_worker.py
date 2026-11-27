@@ -121,6 +121,8 @@ try:
         rtc_slave as _rtc_slave,
         bmp280_slave as _bmp280_slave,
         mpu6050_slave as _mpu6050_slave,
+        qmi8658_slave as _qmi8658_slave,
+        mmc5603_slave as _mmc5603_slave,
     )
 except ImportError:
     # Fallback: direct import when running from backend/ directory as subprocess
@@ -141,6 +143,8 @@ except ImportError:
     _rtc_slave = _mod.rtc_slave  # type: ignore[assignment]
     _bmp280_slave = _mod.bmp280_slave  # type: ignore[assignment]
     _mpu6050_slave = _mod.mpu6050_slave  # type: ignore[assignment]
+    _qmi8658_slave = _mod.qmi8658_slave  # type: ignore[assignment]
+    _mmc5603_slave = _mod.mmc5603_slave  # type: ignore[assignment]
 
 # The table those slaves answer from, by (controller, address) and removed by
 # identity (project board-buses-2026-09, F5). Same fallback dance.
@@ -3194,6 +3198,22 @@ def main() -> None:  # noqa: C901  (complexity OK for inline worker)
                 _i2c_add(gpio, s, slave, i2c_addr)
                 sensor_data['i2c_addr'] = i2c_addr
                 sensor_data['slave'] = slave
+            elif sensor_type == 'qmi8658':
+                # php-baremetal fork: the QMI8658 IMU, the twin at the panel's
+                # values (there is no compiled model of it).
+                slave = _qmi8658_slave(s)
+                i2c_addr = slave.addr
+                _i2c_add(gpio, s, slave, i2c_addr)
+                sensor_data['i2c_addr'] = i2c_addr
+                sensor_data['slave'] = slave
+            elif sensor_type == 'mmc5603':
+                # php-baremetal fork: the MMC5603NJ magnetometer, the twin at
+                # the panel's values (there is no compiled model of it).
+                slave = _mmc5603_slave(s)
+                i2c_addr = slave.addr
+                _i2c_add(gpio, s, slave, i2c_addr)
+                sensor_data['i2c_addr'] = i2c_addr
+                sensor_data['slave'] = slave
             elif sensor_type in ('ds1307', 'ds3231'):
                 i2c_addr = int(s.get('addr', 0x68))
                 # The record carries the tab's clock, and the panel's
@@ -3534,6 +3554,18 @@ def main() -> None:  # noqa: C901  (complexity OK for inline worker)
                     _i2c_add(gpio, cmd, slave, i2c_addr)
                     sensor_data['i2c_addr'] = i2c_addr
                     sensor_data['slave'] = slave
+                elif sensor_type == 'qmi8658':
+                    slave = _qmi8658_slave(cmd)
+                    i2c_addr = slave.addr
+                    _i2c_add(gpio, cmd, slave, i2c_addr)
+                    sensor_data['i2c_addr'] = i2c_addr
+                    sensor_data['slave'] = slave
+                elif sensor_type == 'mmc5603':
+                    slave = _mmc5603_slave(cmd)
+                    i2c_addr = slave.addr
+                    _i2c_add(gpio, cmd, slave, i2c_addr)
+                    sensor_data['i2c_addr'] = i2c_addr
+                    sensor_data['slave'] = slave
                 elif sensor_type in ('ds1307', 'ds3231'):
                     i2c_addr = int(cmd.get('addr', 0x68))
                     slave = _rtc_slave(sensor_type, cmd, _firmware_build_times)
@@ -3605,6 +3637,8 @@ def main() -> None:  # noqa: C901  (complexity OK for inline worker)
                         slave.update(**cmd)
                     elif stype == 'bmp280' and slave is not None:
                         # Only what this update names, as above.
+                        slave.update(**cmd)
+                    elif stype in ('qmi8658', 'mmc5603') and slave is not None:
                         slave.update(**cmd)
                     elif stype in ('ds1307', 'ds3231') and slave is not None:
                         # Only what this update names: the temperature the

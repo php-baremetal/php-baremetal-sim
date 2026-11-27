@@ -36,6 +36,8 @@ import {
 import { requestLine, releaseLineGap } from '../line/requestLine';
 import { VirtualDS1307, VirtualBMP280, VirtualDS3231, VirtualPCF8574 } from '../I2CBusManager';
 import type { I2CDevice, RtcDateTime } from '../I2CBusManager';
+import { QMI8658_INPUT_KEYS, VirtualQMI8658 } from '../qmi8658';
+import { MMC5603_INPUT_KEYS, VirtualMMC5603 } from '../mmc5603';
 import type { GuestClock } from '../buses/types';
 import { buildTimesOfPrograms } from '../firmwareBuildTime';
 import { attachI2cPart, hostClockRecord, parseI2cAddress } from './i2cPart';
@@ -2642,6 +2644,78 @@ PartSimulationRegistry.register('bmp280', {
     return () => {
       part.dispose();
       if (dev instanceof WasmBMP280) dev.dispose();
+      unregisterSensorUpdate(componentId);
+    };
+  },
+});
+
+// ─── QMI8658 six-axis IMU (php-baremetal fork) ───────────────────────────────
+
+/**
+ * QMI8658: accelerometer + gyroscope + temperature on I2C, at 0x6B (SA0 high,
+ * the default of the php-baremetal driver) or 0x6A (`address` property).
+ * The chip is VirtualQMI8658 (simulation/qmi8658.ts) in the tab and its twin
+ * QMI8658Slave in the worker; the panel's values (g, deg/s, deg C) start at
+ * the element's own properties, or at the panel's defaults.
+ */
+PartSimulationRegistry.register('qmi8658', {
+  attachEvents: (element, simulator, _getPin, componentId) => {
+    const el = element as any;
+    const addr = parseI2cAddress(el.address, 0x6b) === 0x6a ? 0x6a : 0x6b;
+    const dev = new VirtualQMI8658(addr);
+    dev.setInputs(getSensorControl('qmi8658')?.defaultValues ?? {});
+    const own: Record<string, unknown> = {};
+    for (const key of QMI8658_INPUT_KEYS) if (el[key] !== undefined) own[key] = el[key];
+    dev.setInputs(own);
+    const part = attachI2cPart({
+      simulator,
+      componentId,
+      device: dev,
+      worker: { type: 'qmi8658', props: { ...dev.getInputs() } },
+    });
+
+    registerSensorUpdate(componentId, (values) => {
+      part.updateWorker(values);
+      dev.setInputs(values);
+    });
+
+    return () => {
+      part.dispose();
+      unregisterSensorUpdate(componentId);
+    };
+  },
+});
+
+// ─── MMC5603NJ three-axis magnetometer (php-baremetal fork) ──────────────────
+
+/**
+ * MMC5603NJ: magnetic field (and temperature) on I2C at the fixed address
+ * 0x30. The chip is VirtualMMC5603 (simulation/mmc5603.ts) in the tab and its
+ * twin MMC5603Slave in the worker; the panel's values (uT, deg C) start at the
+ * element's own properties, or at the panel's defaults.
+ */
+PartSimulationRegistry.register('mmc5603', {
+  attachEvents: (element, simulator, _getPin, componentId) => {
+    const el = element as any;
+    const dev = new VirtualMMC5603();
+    dev.setInputs(getSensorControl('mmc5603')?.defaultValues ?? {});
+    const own: Record<string, unknown> = {};
+    for (const key of MMC5603_INPUT_KEYS) if (el[key] !== undefined) own[key] = el[key];
+    dev.setInputs(own);
+    const part = attachI2cPart({
+      simulator,
+      componentId,
+      device: dev,
+      worker: { type: 'mmc5603', props: { ...dev.getInputs() } },
+    });
+
+    registerSensorUpdate(componentId, (values) => {
+      part.updateWorker(values);
+      dev.setInputs(values);
+    });
+
+    return () => {
+      part.dispose();
       unregisterSensorUpdate(componentId);
     };
   },

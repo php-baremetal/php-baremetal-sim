@@ -35,6 +35,8 @@ import {
 } from '../simulation/I2CBusManager';
 import { MPU6050_RULES, VirtualMPU6050 } from '../simulation/parts/ProtocolParts';
 import { i2cTargetOf } from '../simulation/parts/i2cPart';
+import { QMI8658_RULES, VirtualQMI8658 } from '../simulation/qmi8658';
+import { MMC5603_RULES, VirtualMMC5603 } from '../simulation/mmc5603';
 import {
   WasmBMP280,
   WasmDS1307,
@@ -132,6 +134,17 @@ const TAB_MODELS: Record<string, TabModel> = {
     }),
     make: () => new VirtualDS3231(),
     replayedBy: 'rtc-vectors.test.ts',
+  },
+  // php-baremetal fork: the tab model and the worker twin, no compiled model.
+  qmi8658: {
+    rules: () => genericRules(QMI8658_RULES),
+    make: () => new VirtualQMI8658(0x6b),
+    replayedBy: 'qmi8658-vectors.test.ts',
+  },
+  mmc5603: {
+    rules: () => genericRules(MMC5603_RULES),
+    make: () => new VirtualMMC5603(),
+    replayedBy: 'mmc5603-vectors.test.ts',
   },
 };
 

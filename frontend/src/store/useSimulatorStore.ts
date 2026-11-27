@@ -161,6 +161,20 @@ const I2C_SENSOR_MAP: Record<string, I2cSensorDef> = {
     addrs: [0x76, 0x77],
     propertyKeys: ['temperature', 'pressure'],
   },
+  // php-baremetal fork: SA0 selects 0x6B (high, the default) or 0x6A.
+  qmi8658: {
+    sensorType: 'qmi8658',
+    defaultAddr: 0x6b,
+    addrProp: 'address',
+    addrs: [0x6b, 0x6a],
+    propertyKeys: ['accelX', 'accelY', 'accelZ', 'gyroX', 'gyroY', 'gyroZ', 'temp'],
+  },
+  // php-baremetal fork: the MMC5603NJ has one address.
+  mmc5603: {
+    sensorType: 'mmc5603',
+    defaultAddr: 0x30,
+    propertyKeys: ['magX', 'magY', 'magZ', 'temp'],
+  },
   ds1307: { sensorType: 'ds1307', defaultAddr: 0x68 },
   ds3231: { sensorType: 'ds3231', defaultAddr: 0x68, propertyKeys: ['temperature'] },
   ssd1306: { sensorType: 'ssd1306', defaultAddr: 0x3c },

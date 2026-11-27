@@ -4580,6 +4580,28 @@
       ]
     },
     {
+      "thumbnail": "<svg width=\"64\" height=\"64\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"6\" fill=\"#1f5e45\"/><circle cx=\"9\" cy=\"14\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"9\" cy=\"26\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"9\" cy=\"38\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"9\" cy=\"50\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"40\" cy=\"27\" r=\"13\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.5\"/><path d=\"M40 16l4 11h-8z\" fill=\"#e06c75\"/><path d=\"M40 38l4-11h-8z\" fill=\"#fff\"/><text x=\"36\" y=\"56\" text-anchor=\"middle\" font-size=\"8\" font-family=\"monospace\" fill=\"#fff\" font-weight=\"bold\">MMC5603</text></svg>",
+      "tags": [
+        "mmc5603",
+        "mmc5603nj",
+        "mag-mmc5603",
+        "magnetometer",
+        "compass",
+        "3-axis",
+        "i2c",
+        "0x30",
+        "php-baremetal"
+      ],
+      "properties": [],
+      "defaultValues": {},
+      "pinCount": 4,
+      "$comment": "php-baremetal fork: the MMC5603NJ magnetometer of php-baremetal/mag-mmc5603. Element: Mmc5603Element.ts; model: simulation/mmc5603.ts (tab) and MMC5603Slave (worker).",
+      "id": "mmc5603",
+      "tagName": "velxio-mmc5603",
+      "name": "MMC5603 Magnetometer (Compass)",
+      "category": "sensors"
+    },
+    {
       "id": "mpu6050",
       "tagName": "wokwi-mpu6050",
       "name": "MPU6050",
@@ -4696,6 +4718,42 @@
         "motion",
         "sensor"
       ]
+    },
+    {
+      "thumbnail": "<svg width=\"64\" height=\"64\" xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"64\" height=\"64\" rx=\"6\" fill=\"#4b2a7b\"/><circle cx=\"9\" cy=\"14\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"9\" cy=\"26\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"9\" cy=\"38\" r=\"3\" fill=\"#e5c07b\"/><circle cx=\"9\" cy=\"50\" r=\"3\" fill=\"#e5c07b\"/><rect x=\"24\" y=\"16\" width=\"16\" height=\"20\" rx=\"1.5\" fill=\"#1e1e1e\"/><path d=\"M46 40h12M55 37l3 3-3 3M46 40V28M43 31l3-3 3 3\" stroke=\"#fff\" stroke-width=\"1.5\" fill=\"none\"/><text x=\"34\" y=\"56\" text-anchor=\"middle\" font-size=\"8\" font-family=\"monospace\" fill=\"#fff\" font-weight=\"bold\">QMI8658</text></svg>",
+      "tags": [
+        "qmi8658",
+        "imu-qmi8658",
+        "imu",
+        "accelerometer",
+        "gyroscope",
+        "6-axis",
+        "i2c",
+        "0x6b",
+        "php-baremetal"
+      ],
+      "properties": [
+        {
+          "name": "address",
+          "type": "string",
+          "defaultValue": "0x6B",
+          "control": "select",
+          "options": [
+            "0x6B",
+            "0x6A"
+          ],
+          "description": "I2C address: 0x6B with SA0 high (default), 0x6A with SA0 low"
+        }
+      ],
+      "defaultValues": {
+        "address": "0x6B"
+      },
+      "pinCount": 4,
+      "$comment": "php-baremetal fork: the QMI8658 IMU of php-baremetal/imu-qmi8658. Element: Qmi8658Element.ts; model: simulation/qmi8658.ts (tab) and QMI8658Slave (worker).",
+      "id": "qmi8658",
+      "tagName": "velxio-qmi8658",
+      "name": "QMI8658 IMU (Accel + Gyro)",
+      "category": "sensors"
     }
   ]
 }

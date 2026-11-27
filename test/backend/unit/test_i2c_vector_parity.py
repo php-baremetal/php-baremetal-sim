@@ -39,6 +39,10 @@ from app.services.esp32_i2c_slaves import (
     DS3231Slave,
     MPU6050_RULES,
     MPU6050Slave,
+    QMI8658_RULES,
+    QMI8658Slave,
+    MMC5603_RULES,
+    MMC5603Slave,
 )
 
 from . import test_i2c_slaves as replayers
@@ -92,6 +96,9 @@ TWINS = {
     'bmp280': (BMP280Slave, 'TestBMP280Slave', _bmp280_rules),
     'ds1307': (DS1307Slave, 'TestDS1307Slave', _ds1307_rules),
     'ds3231': (DS3231Slave, 'TestDS3231Slave', _ds3231_rules),
+    # php-baremetal fork: twin only, no compiled model.
+    'qmi8658': (QMI8658Slave, 'TestQMI8658Slave', lambda: replayers.rules_as_json(QMI8658_RULES)),
+    'mmc5603': (MMC5603Slave, 'TestMMC5603Slave', lambda: replayers.rules_as_json(MMC5603_RULES)),
 }
 
 # Models in esp32_i2c_slaves.py with no register file to hold to vectors: the

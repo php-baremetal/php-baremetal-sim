@@ -1,0 +1,53 @@
+{
+    "name": "Arduino Nano ESP32 (simulator)",
+    "chip": "esp32s3",
+    "psram": "quad",
+    "flash": "4MB",
+    "pins": {
+        "D0": 44,
+        "D1": 43,
+        "D2": 5,
+        "D3": 6,
+        "D4": 7,
+        "D5": 8,
+        "D6": 9,
+        "D7": 10,
+        "D8": 17,
+        "D9": 18,
+        "D10": 21,
+        "D11": 38,
+        "D12": 47,
+        "D13": 48,
+        "A0": 1,
+        "A1": 2,
+        "A2": 3,
+        "A3": 4,
+        "A4": 11,
+        "A5": 12,
+        "A6": 13,
+        "A7": 14,
+        "LED_RED": 46,
+        "LED_GREEN": 0,
+        "LED_BLUE": 45,
+        "LED_BUILTIN": 48,
+        "LEDR": 46,
+        "LEDG": 0,
+        "LEDB": 45,
+        "TX": 43,
+        "RX": 44,
+        "SS": 21,
+        "MOSI": 38,
+        "MISO": 47,
+        "SCK": 48,
+        "SDA": 11,
+        "SCL": 12
+    },
+    "network": {
+        "type": "wifi"
+    },
+    "i2c": {
+        "type": "i2c",
+        "sda": "A4",
+        "scl": "A5"
+    }
+}

@@ -6,8 +6,10 @@ sources are taken, and how the storage image lands in the engine.
 """
 import asyncio
 import json
+import re
 import struct
 import unittest
+from pathlib import Path
 
 from app.services import phpbm_builder as pb
 
@@ -67,6 +69,64 @@ class TestNormalizeComposer(unittest.TestCase):
         a = pb.normalize_composer({'require': {'php-baremetal/ext-gpio': '^1.0', 'php-baremetal/ext-sys': '^1.0'}})
         b = pb.normalize_composer({'require': {'php-baremetal/ext-sys': '^1.0', 'php-baremetal/ext-gpio': '^1.0'}})
         self.assertEqual(pb.deps_key(a), pb.deps_key(b))
+
+
+class TestBoardTwins(unittest.TestCase):
+    """A board the simulator draws is built for its twin in backend/sim-boards."""
+
+    ROOT = Path(__file__).resolve().parents[3]
+
+    def test_a_drawn_board_is_built_for_its_twin(self):
+        for board, twin in (
+            ('arduino-nano-esp32', 'sim-arduino-nano-esp32'),
+            ('php-baremetal/boards-arduino:arduino-nano-esp32', 'sim-arduino-nano-esp32'),
+            ('seeed-xiao-esp32s3', 'sim-seeed-xiao-esp32s3'),
+        ):
+            with self.subTest(board=board):
+                n = pb.normalize_composer({
+                    'require': {'php-baremetal/ext-gpio': '^1.2'},
+                    'extra': {'baremetal': {'board': board}},
+                })
+                self.assertEqual(n['extra']['baremetal']['board'], twin)
+                self.assertEqual(n['require'][pb.SIM_BOARDS_PACKAGE], '*')
+                self.assertEqual(n['repositories'][0],
+                                 {'type': 'path', 'url': pb.SIM_BOARDS_DIR, 'options': {'symlink': False}})
+                self.assertEqual(n['repositories'][1]['url'], pb.REGISTRY)
+
+    def test_any_other_board_is_the_generic_one_without_the_twins(self):
+        n = pb.normalize_composer({'extra': {'baremetal': {'board': 'espressif-esp32-s3-devkitc-1-n8r8'}}})
+        self.assertEqual(n['extra']['baremetal']['board'], pb.SIM_BOARD)
+        self.assertNotIn(pb.SIM_BOARDS_PACKAGE, n['require'])
+        self.assertEqual(len(n['repositories']), 1)
+
+    def test_a_visitor_cannot_require_the_twins_package(self):
+        with self.assertRaises(pb.PhpbmBuildError):
+            pb.normalize_composer({'require': {pb.SIM_BOARDS_PACKAGE: '*'}})
+
+    def test_the_twins_package_is_where_the_builder_looks(self):
+        meta = json.loads((Path(pb.SIM_BOARDS_DIR) / 'composer.json').read_text())
+        self.assertEqual(meta['name'], pb.SIM_BOARDS_PACKAGE)
+        self.assertEqual(meta['type'], 'bm-boards')
+        for twin in set(pb.SIM_TWINS.values()):
+            self.assertTrue((Path(pb.SIM_BOARDS_DIR) / 'boards' / 'esp32' / f'{twin}.json').is_file(), twin)
+
+    def _ts_map(self, name: str) -> dict:
+        ts = (self.ROOT / 'frontend' / 'src' / 'utils' / 'boardPinMapping.ts').read_text()
+        body = re.search(r'const ' + name + r': Record<string, number> = \{(.*?)\};', ts, re.S).group(1)
+        return {k: int(v) for k, v in re.findall(r'(\w+): (\d+),', body)}
+
+    def test_the_twins_pins_are_the_canvas_pins(self):
+        """Pin::D13 in the firmware is the pad the canvas wires as D13."""
+        for twin, ts_map in (('sim-arduino-nano-esp32', 'NANO_ESP32_MAP'), ('sim-seeed-xiao-esp32s3', 'XIAO_S3_MAP')):
+            with self.subTest(twin=twin):
+                board = json.loads((Path(pb.SIM_BOARDS_DIR) / 'boards' / 'esp32' / f'{twin}.json').read_text())
+                self.assertEqual(board.get('console', 'uart'), 'uart')
+                self.assertEqual(board['psram'], 'quad')
+                canvas = self._ts_map(ts_map)
+                shared = set(canvas) & set(board['pins'])
+                self.assertGreaterEqual(len(shared), 11)
+                for name in shared:
+                    self.assertEqual(board['pins'][name], canvas[name], name)
 
 
 class TestSplitProject(unittest.TestCase):

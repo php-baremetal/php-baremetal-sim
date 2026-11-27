@@ -25,7 +25,9 @@ in the 4-byte FAT volume serial, which fatfsgen draws at random every run.
 The composer.json a visitor sends is NOT trusted: only php-baremetal/*
 packages from the canonical registry, no other repositories, no scripts, the
 conductor as the only plugin, and the simulator's board/storage forced (see
-normalize_composer). Environment:
+normalize_composer): a board the simulator draws (SIM_TWINS) is built for its
+twin, which has the real board's pin names and blocks; any other board for
+SIM_BOARD. Environment:
 
   VELXIO_ENABLE_PHPBM        1 to mount /api/phpbm (default off)
   PHPBM_CMD                  phpbm command line   (default "phpbm")
@@ -35,6 +37,8 @@ normalize_composer). Environment:
   PHPBM_SIM_CACHE            cache root (default /var/cache/phpbm-sim)
   PHPBM_REGISTRY             default https://repository.php-baremetal.com
   PHPBM_SIM_BOARD            default generic-esp32s3-quad
+  PHPBM_SIM_BOARDS_DIR       the twins' bm-boards package (default
+                             backend/sim-boards next to app/, see its README)
   PHPBM_MAX_PARALLEL_BUILDS  engine builds at once (default 1)
 """
 from __future__ import annotations
@@ -60,6 +64,18 @@ logger = logging.getLogger(__name__)
 
 REGISTRY = os.environ.get('PHPBM_REGISTRY', 'https://repository.php-baremetal.com').rstrip('/')
 SIM_BOARD = os.environ.get('PHPBM_SIM_BOARD', 'generic-esp32s3-quad')
+SIM_BOARDS_PACKAGE = 'velxio-sim/boards-sim'
+SIM_BOARDS_DIR = os.environ.get(
+    'PHPBM_SIM_BOARDS_DIR', str(Path(__file__).resolve().parents[2] / 'sim-boards'))
+# The real board (short id, or the long form of its package) -> the twin in
+# SIM_BOARDS_DIR: the same `pins` and blocks, with the UART console and quad
+# PSRAM the QEMU machine runs.
+SIM_TWINS = {
+    'arduino-nano-esp32': 'sim-arduino-nano-esp32',
+    'php-baremetal/boards-arduino:arduino-nano-esp32': 'sim-arduino-nano-esp32',
+    'seeed-xiao-esp32s3': 'sim-seeed-xiao-esp32s3',
+    'php-baremetal/boards-seeed:seeed-xiao-esp32s3': 'sim-seeed-xiao-esp32s3',
+}
 CONDUCTOR = 'php-baremetal/conductor'
 RUNTIMES = ('init-loop', 'event-driven', 'web-server')
 DEFAULT_RUNTIME = 'init-loop'
@@ -131,10 +147,18 @@ def normalize_composer(raw: str | dict) -> dict:
     if not isinstance(options, dict):
         raise PhpbmBuildError('extra.baremetal.options must be an object')
 
+    repositories: list[dict] = [{'type': 'composer', 'url': REGISTRY, 'canonical': True}]
+    twin = SIM_TWINS.get(bm.get('board')) if isinstance(bm.get('board'), str) else None
+    board = twin or SIM_BOARD
+    if twin:
+        # Added after the visitor's packages were checked: the server's own.
+        repositories.insert(0, {'type': 'path', 'url': SIM_BOARDS_DIR, 'options': {'symlink': False}})
+        require[SIM_BOARDS_PACKAGE] = '*'
+
     return {
         'name': 'velxio-sim/project',
         'type': 'project',
-        'repositories': [{'type': 'composer', 'url': REGISTRY, 'canonical': True}],
+        'repositories': repositories,
         'require': dict(sorted(require.items())),
         'config': {
             'allow-plugins': {CONDUCTOR: True},
@@ -142,7 +166,7 @@ def normalize_composer(raw: str | dict) -> dict:
         },
         'extra': {'baremetal': {
             'sdk': sdk,
-            'board': SIM_BOARD,   # the simulated hardware, whatever the project says
+            'board': board,   # the simulated hardware: a twin, or SIM_BOARD
             'runtime': runtime,
             'storage': 'embedded',
             **({'options': options} if options else {}),

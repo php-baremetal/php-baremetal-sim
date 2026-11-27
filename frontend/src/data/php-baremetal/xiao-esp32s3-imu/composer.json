@@ -1,0 +1,38 @@
+{
+  "name": "php-baremetal-examples/xiao-esp32s3-imu",
+  "type": "project",
+  "license": "proprietary",
+  "description": "Seeed Studio XIAO ESP32-S3, event-driven: a QMI8658 IMU on the board's SDA/SCL pins; the user LED lights when the board tilts.",
+  "repositories": [
+    {
+      "type": "composer",
+      "url": "https://repository.php-baremetal.com",
+      "canonical": true
+    }
+  ],
+  "require": {
+    "php-baremetal/conductor": "^1.1",
+    "php-baremetal/boards-seeed": "^1.0",
+    "php-baremetal/ext-sys": "^1.1.1",
+    "php-baremetal/ext-events": "^1.2",
+    "php-baremetal/ext-gpio": "^1.2",
+    "php-baremetal/ext-i2c": "^1.2",
+    "php-baremetal/imu-qmi8658": "^1.1.1"
+  },
+  "config": {
+    "allow-plugins": {
+      "php-baremetal/conductor": true
+    },
+    "platform": {
+      "php": "8.5.13"
+    }
+  },
+  "extra": {
+    "baremetal": {
+      "sdk": "esp32@^2.0",
+      "board": "seeed-xiao-esp32s3",
+      "runtime": "event-driven",
+      "storage": "embedded"
+    }
+  }
+}

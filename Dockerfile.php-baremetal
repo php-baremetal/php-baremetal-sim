@@ -99,6 +99,8 @@ COPY backend/requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app/ ./app/
 COPY backend/sdk/ ./sdk/
+# php-baremetal fork: the twins of the boards the simulator draws (backend/sim-boards/README.md).
+COPY backend/sim-boards/ ./sim-boards/
 COPY backend/scripts/ ./scripts/
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=frontend-builder /app/frontend/dist /usr/share/nginx/html

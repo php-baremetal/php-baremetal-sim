@@ -1,0 +1,35 @@
+{
+  "name": "php-baremetal-examples/nano-esp32-rgb",
+  "type": "project",
+  "license": "proprietary",
+  "description": "Arduino Nano ESP32, event-driven: the button on D2 steps the on-board RGB LED through its colours, with the board's pin names (Baremetal\\Board\\Pin).",
+  "repositories": [
+    {
+      "type": "composer",
+      "url": "https://repository.php-baremetal.com",
+      "canonical": true
+    }
+  ],
+  "require": {
+    "php-baremetal/conductor": "^1.1",
+    "php-baremetal/boards-arduino": "^1.0",
+    "php-baremetal/ext-events": "^1.2",
+    "php-baremetal/ext-gpio": "^1.2"
+  },
+  "config": {
+    "allow-plugins": {
+      "php-baremetal/conductor": true
+    },
+    "platform": {
+      "php": "8.5.13"
+    }
+  },
+  "extra": {
+    "baremetal": {
+      "sdk": "esp32@^2.0",
+      "board": "arduino-nano-esp32",
+      "runtime": "event-driven",
+      "storage": "embedded"
+    }
+  }
+}

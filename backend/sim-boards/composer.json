@@ -1,0 +1,7 @@
+{
+    "name": "velxio-sim/boards-sim",
+    "type": "bm-boards",
+    "version": "1.0.0",
+    "description": "The simulator's twins of the php-baremetal boards it draws: the same pin names and blocks as php-baremetal/boards-arduino and php-baremetal/boards-seeed, with the UART console and quad PSRAM the QEMU machine emulates.",
+    "license": "MIT"
+}

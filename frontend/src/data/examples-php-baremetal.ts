@@ -11,6 +11,10 @@ import imuQmi8658Php from './php-baremetal/imu-qmi8658/index.php?raw';
 import imuQmi8658Composer from './php-baremetal/imu-qmi8658/composer.json?raw';
 import magMmc5603Php from './php-baremetal/mag-mmc5603/index.php?raw';
 import magMmc5603Composer from './php-baremetal/mag-mmc5603/composer.json?raw';
+import nanoEsp32RgbPhp from './php-baremetal/nano-esp32-rgb/index.php?raw';
+import nanoEsp32RgbComposer from './php-baremetal/nano-esp32-rgb/composer.json?raw';
+import xiaoEsp32s3ImuPhp from './php-baremetal/xiao-esp32s3-imu/index.php?raw';
+import xiaoEsp32s3ImuComposer from './php-baremetal/xiao-esp32s3-imu/composer.json?raw';
 
 /**
  * php-baremetal examples (php-baremetal fork).
@@ -242,6 +246,70 @@ export const phpBaremetalExamples: ExampleProject[] = [
       { id: 'mag1-scl', start: { componentId: 'esp32-s3', pinName: '10' }, end: { componentId: 'mag1', pinName: 'SCL' }, color: '#ff9800' },
       { id: 'mag1-vcc', start: { componentId: 'esp32-s3', pinName: '3V3.1' }, end: { componentId: 'mag1', pinName: 'VCC' }, color: '#ff0000' },
       { id: 'mag1-gnd', start: { componentId: 'esp32-s3', pinName: 'GND.1' }, end: { componentId: 'mag1', pinName: 'GND' }, color: '#000000' },
+    ],
+  },
+  {
+    id: 'php-baremetal-nano-esp32-rgb',
+    title: 'PHP on Arduino Nano ESP32: RGB LED by pin name',
+    description:
+      'PHP 8.5 on an Arduino Nano ESP32, event-driven: each press of the button on D2 steps the ' +
+      'on-board RGB LED to the next colour. The pins go by the names on the board ' +
+      '(Pin::D2, Pin::LED_RED, Pin::LED_BUILTIN), from the board file of php-baremetal/boards-arduino. ' +
+      'Press Run, then click the button.',
+    category: 'basics',
+    difficulty: 'beginner',
+    boardFilter: 'arduino-nano-esp32',
+    tags: ['php', 'php-baremetal', 'arduino-nano-esp32', 'event-driven', 'button', 'rgb', 'led', 'board-pins'],
+    boards: [
+      {
+        boardKind: 'arduino-nano-esp32',
+        x: 260,
+        y: 120,
+        files: [
+          { name: 'index.php', content: nanoEsp32RgbPhp },
+          { name: 'composer.json', content: nanoEsp32RgbComposer },
+        ],
+        prebuiltFirmwareUrl: `${FW}/nano-esp32-rgb.bin`,
+      },
+    ],
+    code: '',
+    components: [{ type: 'wokwi-pushbutton', id: 'btn1', x: 300, y: 0, properties: { color: 'green' } }],
+    wires: [
+      { id: 'btn1-d2', start: { componentId: 'arduino-nano-esp32', pinName: 'D2' }, end: { componentId: 'btn1', pinName: '1.r' }, color: '#22aaff' },
+      { id: 'btn1-gnd', start: { componentId: 'btn1', pinName: '2.r' }, end: { componentId: 'arduino-nano-esp32', pinName: 'GND.1' }, color: '#2c3e50' },
+    ],
+  },
+  {
+    id: 'php-baremetal-xiao-esp32s3-imu',
+    title: 'PHP on XIAO ESP32-S3: tilt alarm with a QMI8658',
+    description:
+      'PHP 8.5 on a Seeed Studio XIAO ESP32-S3, event-driven: a QMI8658 IMU on the board\'s I²C pins ' +
+      '(Pin::SDA = D4, Pin::SCL = D5, from the board file of php-baremetal/boards-seeed) is sampled at ' +
+      '50 Hz on core 1; the user LED lights when the board leans more than 30°. ' +
+      'Press Run, then click the IMU and move its X or Y slider.',
+    category: 'sensors',
+    difficulty: 'intermediate',
+    boardFilter: 'xiao-esp32-s3',
+    tags: ['php', 'php-baremetal', 'xiao-esp32-s3', 'event-driven', 'i2c', 'imu', 'qmi8658', 'board-pins'],
+    boards: [
+      {
+        boardKind: 'xiao-esp32-s3',
+        x: 200,
+        y: 100,
+        files: [
+          { name: 'index.php', content: xiaoEsp32s3ImuPhp },
+          { name: 'composer.json', content: xiaoEsp32s3ImuComposer },
+        ],
+        prebuiltFirmwareUrl: `${FW}/xiao-esp32s3-imu.bin`,
+      },
+    ],
+    code: '',
+    components: [{ type: 'velxio-qmi8658', id: 'imu1', x: 400, y: 110, properties: {} }],
+    wires: [
+      { id: 'imu1-sda', start: { componentId: 'xiao-esp32-s3', pinName: 'D4' }, end: { componentId: 'imu1', pinName: 'SDA' }, color: '#2196f3' },
+      { id: 'imu1-scl', start: { componentId: 'xiao-esp32-s3', pinName: 'D5' }, end: { componentId: 'imu1', pinName: 'SCL' }, color: '#ff9800' },
+      { id: 'imu1-vcc', start: { componentId: 'xiao-esp32-s3', pinName: '3V3' }, end: { componentId: 'imu1', pinName: 'VCC' }, color: '#ff0000' },
+      { id: 'imu1-gnd', start: { componentId: 'xiao-esp32-s3', pinName: 'GND' }, end: { componentId: 'imu1', pinName: 'GND' }, color: '#000000' },
     ],
   },
   {

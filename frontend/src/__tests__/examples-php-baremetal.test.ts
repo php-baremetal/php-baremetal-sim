@@ -10,6 +10,13 @@ import { exampleProjects } from '../data/examples';
 import { phpBaremetalExamples } from '../data/examples-php-baremetal';
 import { resolvePrebuiltFirmware } from '../utils/prebuiltFirmware';
 
+/** The canvas board -> the board of its composer.json (phpbm_builder.py SIM_TWINS). */
+const PROJECT_BOARD: Record<string, string> = {
+  'esp32-s3': 'generic-esp32s3-quad',
+  'arduino-nano-esp32': 'arduino-nano-esp32',
+  'xiao-esp32-s3': 'seeed-xiao-esp32s3',
+};
+
 const respond = (bytes: number[], status = 200) =>
   Promise.resolve(new Response(new Uint8Array(bytes), { status }));
 
@@ -19,11 +26,13 @@ describe('php-baremetal examples', () => {
     for (const ex of phpBaremetalExamples) expect(ids.has(ex.id)).toBe(true);
   });
 
-  it('each runs one ESP32-S3 with a prebuilt image and shows its index.php', () => {
+  it('each runs one ESP32-S3 board with a prebuilt image and shows its index.php', () => {
     for (const ex of phpBaremetalExamples) {
       expect(ex.boards).toHaveLength(1);
       const [board] = ex.boards!;
-      expect(board.boardKind).toBe('esp32-s3');
+      expect(Object.keys(PROJECT_BOARD)).toContain(board.boardKind);
+      // The firmware is built for the board drawn: its pin names (Baremetal\Board\Pin) are that board's.
+      expect(JSON.parse(board.files![1].content).extra.baremetal.board).toBe(PROJECT_BOARD[board.boardKind]);
       expect(board.prebuiltFirmwareUrl).toBe(
         `/firmware/php-baremetal/${ex.id.replace(/^php-baremetal-/, '')}.bin`,
       );
@@ -38,7 +47,7 @@ describe('php-baremetal examples', () => {
 
   it('wire only to components the example declares', () => {
     for (const ex of phpBaremetalExamples) {
-      const known = new Set([...ex.components.map((c) => c.id), 'esp32-s3']);
+      const known = new Set([...ex.components.map((c) => c.id), ex.boards![0].boardKind]);
       for (const w of ex.wires) {
         expect(known.has(w.start.componentId)).toBe(true);
         expect(known.has(w.end.componentId)).toBe(true);

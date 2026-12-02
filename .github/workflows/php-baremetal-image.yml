@@ -2,11 +2,11 @@
 # publish it to GHCR as ghcr.io/php-baremetal/php-baremetal-sim.
 #
 # Started by hand (Actions → "php-baremetal: image" → Run workflow), or by
-# pushing a tag sim-v*. Needs:
-#   - secret PHPBM_READ_TOKEN: a fine-grained token with Contents: read on
-#     php-baremetal/phpbm (private), to stage the phpbm CLI into the image;
-#   - a Release of php-baremetal/php-baremetal-sim-qemu carrying the libqemu
-#     .so files and ROMs (its workflow "php-baremetal: libqemu release").
+# pushing a tag sim-v*. Needs a Release of php-baremetal/php-baremetal-sim-qemu
+# carrying the libqemu .so files and ROMs (its workflow "php-baremetal: libqemu
+# release"). phpbm is the PHAR of its public release, pinned with its sha256 in
+# Dockerfile.php-baremetal (PHPBM_VERSION, PHPBM_SHA256); the esp32 SDK is the
+# latest 2.x release, which phpbm installs.
 name: "php-baremetal: image"
 
 on:
@@ -16,10 +16,6 @@ on:
         description: "php-baremetal-sim-qemu release tag with the libqemu assets"
         required: true
         default: "qemu-pbm1"
-      phpbm_ref:
-        description: "php-baremetal/phpbm ref to ship (branch, tag or sha)"
-        required: true
-        default: "master"
   push:
     tags: ["sim-v*"]
 
@@ -34,7 +30,6 @@ concurrency:
 env:
   IMAGE: ghcr.io/php-baremetal/php-baremetal-sim
   QEMU_RELEASE: ${{ inputs.qemu_release || 'qemu-pbm1' }}
-  PHPBM_REF: ${{ inputs.phpbm_ref || 'master' }}
 
 jobs:
   image:
@@ -52,31 +47,6 @@ jobs:
 
       - name: Checkout simulator
         uses: actions/checkout@v4
-
-      - name: Checkout phpbm (private)
-        uses: actions/checkout@v4
-        with:
-          repository: php-baremetal/phpbm
-          ref: ${{ env.PHPBM_REF }}
-          token: ${{ secrets.PHPBM_READ_TOKEN }}
-          path: .phpbm-src
-
-      - name: PHP + Composer for phpbm's vendor/
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.4"
-          tools: composer:v2
-
-      - name: Stage phpbm into prebuilt/phpbm
-        run: |
-          set -euo pipefail
-          composer install --working-dir=.phpbm-src --no-interaction --no-progress --prefer-dist
-          mkdir -p prebuilt/phpbm
-          rsync -a --copy-links --delete \
-            --include='/app/***' --include='/bootstrap/***' --include='/config/***' --include='/vendor/***' \
-            --include='/phpbm' --include='/composer.json' --include='/composer.lock' --exclude='*' \
-            .phpbm-src/ prebuilt/phpbm/
-          echo "phpbm $(git -C .phpbm-src rev-parse --short HEAD) staged ($(du -sh prebuilt/phpbm | cut -f1))"
 
       - name: Image tags
         id: meta
@@ -117,4 +87,6 @@ jobs:
             echo '${{ steps.meta.outputs.tags }}' | sed 's/^/- `/; s/$/`/'
             echo
             echo "Source offered by the site: https://github.com/php-baremetal/php-baremetal-sim/tree/${{ github.sha }}"
+            echo
+            echo "phpbm $(sed -n 's/^ARG PHPBM_VERSION=//p' Dockerfile.php-baremetal), libqemu ${QEMU_RELEASE}"
           } >> "$GITHUB_STEP_SUMMARY"

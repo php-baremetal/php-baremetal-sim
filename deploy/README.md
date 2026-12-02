@@ -13,13 +13,11 @@ Three GitHub Actions, all started by hand (Actions → workflow → **Run workfl
 ### GitHub
 1. `php-baremetal-sim-qemu`: Actions → run **php-baremetal: libqemu release** with tag `qemu-pbm1`
    (or push that tag). Disable **sync-jira** (hourly cron from the imported tree).
-2. `php-baremetal-sim`: Settings → Secrets → Actions → `PHPBM_READ_TOKEN` = a fine-grained token,
-   repository `php-baremetal/phpbm`, permission **Contents: read**.
-3. `php-baremetal-sim`: Settings → Environments → **production** (optionally "Required reviewers"),
+2. `php-baremetal-sim`: Settings → Environments → **production** (optionally "Required reviewers"),
    with the secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (and `DEPLOY_PORT` if not 22).
-4. `php-baremetal-sim`: Actions → disable the upstream workflows this fork does not use:
+3. `php-baremetal-sim`: Actions → disable the upstream workflows this fork does not use:
    `library-compile` (daily cron), `discord-issues`, `discord-release-notify`.
-5. After the first image: Organization → Packages → `php-baremetal-sim` → Package settings →
+4. After the first image: Organization → Packages → `php-baremetal-sim` → Package settings →
    **Change visibility: public** (the server then pulls without a token; the code is AGPL anyway).
    While it is private, add `GHCR_READ_TOKEN` (read:packages) to the production environment.
 
@@ -39,7 +37,9 @@ HTTPS: install Caddy and use `deploy/Caddyfile` (change the host name); point th
 record of `sim.php-baremetal.com` at the server. The container listens only on `127.0.0.1:3080`.
 
 ## A release
-1. **php-baremetal: image** (inputs: QEMU release tag, phpbm ref) → note the `sha-…` tag in the summary.
+1. **php-baremetal: image** (input: QEMU release tag) → note the `sha-…` tag in the summary. phpbm is the
+   release PHAR pinned in `Dockerfile.php-baremetal` (`PHPBM_VERSION`, `PHPBM_SHA256` from the release's
+   `SHA256SUMS`): bump both for a new phpbm. The esp32 SDK is the latest 2.x release.
 2. **php-baremetal: deploy** with `latest` or that `sha-…` tag. To roll back, deploy an older `sha-…`.
 
 The site's "Source of this site" link points at the exact commit the image was built from

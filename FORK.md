@@ -47,7 +47,7 @@ the FAT volume serial (random on every run).
 | 9 | **Language mode `php`**: "PHP (php-baremetal)" option on ESP32-S3 boards, index.php + composer.json template, branded titles | `types/board.ts`, `lib/phpProjectTemplate.ts`, `store/useEditorStore.ts`, `store/useSimulatorStore.ts`, `EditorToolbar.tsx`, `utils/loadExample.ts`, `utils/useSEO.ts`, `php-language-mode.test.ts` |
 | 10 | **Profile `VITE_SIM_PROFILE=php-baremetal`**: only ESP32-S3 boards in the pickers, no online-only/Pro ads, gallery limited to PHP projects, PHP starter workspace / "New project" (one "ESP32-S3 · PHP" section with DevKit, XIAO S3, Nano ESP32), no Account menu, no PRO items or "Share / Embed" in the menus, no Velxio Discord, Help menu toward php-baremetal; `libraries.json` hidden on PHP boards (packages live in composer.json) | `lib/simProfile.ts`, `lib/simProfileWorkspace.ts`, `ComponentPickerModal.tsx`, `BoardPickerModal.tsx`, `NewProjectDialog.tsx`, `EditorMenuBar.tsx`, `AppHeader.tsx`, `FileExplorer.tsx`, `main.tsx`, `sim-profile.test.ts` |
 | 11 | **Site pages** (visual style from the "sim.php-baremetal.com" design canvas): home on `/` (what it is, how it works, verified peripheral table with status, examples, sim → board, Velxio credits + AGPL source offer) and examples list on `/examples` (search, runtime filter); data read from the examples themselves | `pages/php-baremetal/*` (`HomePage.tsx`, `ExamplesListPage.tsx`, `SiteChrome.tsx`, `siteData.ts`, `site.css`), `lib/simProfileRoutes.tsx` (home via upstream's `registerProRoutes` index route), `App.tsx` (1 line: `/examples`), `lib/brand.ts`, `php-site-pages.test.ts` |
-| 12 | **CI / CD**: image to GHCR (`php-baremetal: image`, by hand or tag `sim-v*`; phpbm checked out from the private repo with `PHPBM_READ_TOKEN`; libqemu from the `php-baremetal-sim-qemu` Release; `VITE_SOURCE_URL` = exact commit) and deploy over SSH (`php-baremetal: deploy`, by hand, `production` environment) | `.github/workflows/php-baremetal-image.yml`, `.github/workflows/php-baremetal-deploy.yml`, `deploy/` (compose, Caddyfile, README), `Dockerfile.php-baremetal` (`ARG VITE_SOURCE_URL`), `.dockerignore` |
+| 12 | **CI / CD**: image to GHCR (`php-baremetal: image`, by hand or tag `sim-v*`; phpbm from its release PHAR (pinned with its sha256); libqemu from the `php-baremetal-sim-qemu` Release; `VITE_SOURCE_URL` = exact commit) and deploy over SSH (`php-baremetal: deploy`, by hand, `production` environment) | `.github/workflows/php-baremetal-image.yml`, `.github/workflows/php-baremetal-deploy.yml`, `deploy/` (compose, Caddyfile, README), `Dockerfile.php-baremetal` (`ARG VITE_SOURCE_URL`), `.dockerignore` |
 | 13 | `FORK.md` | |
 | 14 | **SEO on our domain** (profile): `sitemap.xml` (home, examples, editor, `/example/<id>`) + `robots.txt` on `VITE_PUBLIC_URL`, static heads for `/examples/` and `/editor/`; Velxio's `prerender-seo.mjs` skipped (its pages carry velxio.dev canonicals); canonicals on `PUBLIC_URL`, no hreflang | `frontend/scripts/php-baremetal-seo.mjs`, `scripts/prerender-seo.mjs`, `package.json` (`build:docker`), `utils/useSEO.ts`, `EditorPage.tsx`, `pages/php-baremetal/HomePage.tsx`, `ExamplesListPage.tsx` |
 
@@ -98,9 +98,15 @@ Note: the registry's `search.json` returns 0 results (e.g. `q=gpio`), so we use 
 ## Build context outside git
 
 - `prebuilt/qemu/`: `.so` + ROMs (or `QEMU_RELEASE_URL`).
-- `prebuilt/phpbm/`: phpbm CLI, `../tools/stage-phpbm.sh` (private repo, no public
-  release; the image needs `build --merged`, which is not in the 27/10 phar).
-  `--copy-links`: `vendor/php-baremetal/spec` is a path-repo symlink.
+- phpbm is no longer staged: the image downloads the PHAR of its public release
+  (`PHPBM_VERSION`, checked against `PHPBM_SHA256` in `Dockerfile.php-baremetal`;
+  1.0.1 has `build --merged`). The esp32 SDK is the latest 2.x release
+  (2.0.0), which `phpbm sdk:install esp32` installs. `prebuilt/phpbm/` and
+  `../tools/stage-phpbm.sh` are not used any more.
+- The builder's resolved projects carry a generation (`CACHE_EPOCH` in
+  `phpbm_builder.py`, now `sdk-2.0.0`): the projects locked to the
+  `2.0.0-alpha.N` previews are resolved again, since phpbm 1.0 no longer reads
+  the preview index.
 - The examples' firmware is built **inside** the image (`scripts/phpbm_warm.py`),
   so `frontend/public/firmware/php-baremetal/*.bin` is excluded from the context.
 

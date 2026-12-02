@@ -65,6 +65,17 @@ class TestNormalizeComposer(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(pb.PhpbmBuildError):
                 pb.normalize_composer(bad if isinstance(bad, str) else json.dumps(bad))
 
+    def test_key_changes_with_the_cache_generation(self):
+        n = pb.normalize_composer({'require': {'php-baremetal/ext-gpio': '^1.0'}})
+        key = pb.deps_key(n)
+        old = pb.CACHE_EPOCH
+        try:
+            pb.CACHE_EPOCH = 'previews'
+            self.assertNotEqual(pb.deps_key(n), key)
+        finally:
+            pb.CACHE_EPOCH = old
+        self.assertEqual(pb.deps_key(n), key)
+
     def test_key_ignores_key_order(self):
         a = pb.normalize_composer({'require': {'php-baremetal/ext-gpio': '^1.0', 'php-baremetal/ext-sys': '^1.0'}})
         b = pb.normalize_composer({'require': {'php-baremetal/ext-sys': '^1.0', 'php-baremetal/ext-gpio': '^1.0'}})

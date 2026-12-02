@@ -7,13 +7,16 @@
 # <1 s); the Arduino / ESP-IDF sketch compilers are NOT in this image
 # (VELXIO_ENABLE_COMPILE=0), which is what keeps it to one ESP-IDF.
 #
-# Build context needs (both ignored by git, see FORK.md):
+# Build context needs (ignored by git, see FORK.md):
 #   prebuilt/qemu/    libqemu-xtensa.so, libqemu-riscv32.so + 4 ROMs (or QEMU_RELEASE_URL)
-#   prebuilt/phpbm/   the phpbm CLI (tools/stage-phpbm.sh), until it has a public release
+# phpbm is the PHAR of its GitHub release (PHPBM_VERSION, checked against
+# PHPBM_SHA256 = its line in the release's SHA256SUMS).
 #
 #   docker buildx build -f Dockerfile.php-baremetal -t php-baremetal-sim --load .
 
 ARG PHP_IMAGE=php:8.4-cli-bookworm
+ARG PHPBM_VERSION=1.0.1
+ARG PHPBM_SHA256=3df486733e27ab4488bcddf2399b0da56ec131a3c9bfea17e960283a98d83a0c
 ARG PY_IMAGE=python:3.12-slim-bookworm
 
 # ---- QEMU .so + ROMs: local prebuilt/qemu/, else a release URL ----------------
@@ -77,20 +80,35 @@ ENV COMPOSER_HOME=/opt/composer COMPOSER_ALLOW_SUPERUSER=1
 RUN composer global config --no-interaction allow-plugins.php-baremetal/conductor true \
  && composer global require --no-interaction --no-progress php-baremetal/conductor
 
-# phpbm + the esp32 SDK + its ESP-IDF v6.1 toolchain (~6 GB), under PHPBM_HOME.
-COPY prebuilt/phpbm/ /opt/phpbm/
+# phpbm (the release PHAR) + the esp32 SDK + its ESP-IDF v6.1 toolchain (~6 GB),
+# under PHPBM_HOME. The seed project is written here, not taken from the
+# examples, so editing an example does not download the toolchain again.
+# No update check: the image pins its phpbm (PHPBM_VERSION).
+ARG PHPBM_VERSION
+ARG PHPBM_SHA256
 ENV PHPBM_HOME=/opt/phpbm-home \
     PHPBM_PYTHON=/usr/local/bin/python3 \
-    PHPBM_CMD="php /opt/phpbm/phpbm"
-COPY frontend/src/data/php-baremetal/ /app/php-examples/
-RUN set -eux; seed=/tmp/phpbm-seed; mkdir -p "$seed/project-src"; \
-    first=$(ls -d /app/php-examples/*/ | head -1); \
-    cp "$first/composer.json" "$seed/"; cp "$first/index.php" "$seed/project-src/"; \
-    cd "$seed"; composer install --no-interaction --no-progress; \
-    php /opt/phpbm/phpbm sdk:install esp32; \
-    php /opt/phpbm/phpbm toolchain:install; \
-    rm -rf "$seed"; \
+    PHPBM_NO_UPDATE_CHECK=1 \
+    PHPBM_CMD="php /opt/phpbm/phpbm.phar"
+RUN set -eux; mkdir -p /opt/phpbm; \
+    curl -fsSL -o /opt/phpbm/phpbm.phar \
+      "https://github.com/php-baremetal/phpbm/releases/download/v${PHPBM_VERSION}/phpbm.phar"; \
+    echo "${PHPBM_SHA256}  /opt/phpbm/phpbm.phar" | sha256sum -c -; \
+    php /opt/phpbm/phpbm.phar --version
+RUN set -eux; seed=/tmp/phpbm-seed; mkdir -p "$seed/project-src"; cd "$seed"; \
+    printf '%s\n' '<?php' > project-src/index.php; \
+    printf '%s' '{"name":"velxio-sim/seed","type":"project",' \
+      '"repositories":[{"type":"composer","url":"https://repository.php-baremetal.com","canonical":true}],' \
+      '"require":{"php-baremetal/conductor":"^1.1"},' \
+      '"config":{"allow-plugins":{"php-baremetal/conductor":true},"platform":{"php":"8.5.13"}},' \
+      '"extra":{"baremetal":{"sdk":"esp32@^2.0","board":"generic-esp32s3-quad","runtime":"init-loop","storage":"embedded"}}}' \
+      > composer.json; \
+    composer install --no-interaction --no-progress; \
+    php /opt/phpbm/phpbm.phar sdk:install esp32; \
+    php /opt/phpbm/phpbm.phar toolchain:install; \
+    cd /; rm -rf "$seed"; \
     find "$PHPBM_HOME" -name '*.tar.*' -path '*dist*' -delete || true
+COPY frontend/src/data/php-baremetal/ /app/php-examples/
 
 # ---- Velxio backend + frontend ----
 WORKDIR /app

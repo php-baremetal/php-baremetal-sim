@@ -40,6 +40,9 @@ SIM_BOARD. Environment:
   PHPBM_SIM_BOARDS_DIR       the twins' bm-boards package (default
                              backend/sim-boards next to app/, see its README)
   PHPBM_MAX_PARALLEL_BUILDS  engine builds at once (default 1)
+  PHPBM_SIM_CACHE_EPOCH      generation of the resolved projects (default
+                             CACHE_EPOCH); a new one resolves every package
+                             set again, against the SDK index phpbm reads now
 """
 from __future__ import annotations
 
@@ -81,6 +84,12 @@ RUNTIMES = ('init-loop', 'event-driven', 'web-server')
 DEFAULT_RUNTIME = 'init-loop'
 DEFAULT_PHP = '8.5.13'
 DEFAULT_SDK = 'esp32@^2.0'
+# The resolved projects (composer.lock + phpbm.lock) of one generation. The
+# phpbm.lock of a project pins its SDK release, so when phpbm stops reading
+# where those releases are (phpbm 1.0 reads the released SDKs, no longer the
+# 2.0.0-alpha.N previews) the generation changes and every package set is
+# resolved again; the engines of the old one are not reused.
+CACHE_EPOCH = os.environ.get('PHPBM_SIM_CACHE_EPOCH', 'sdk-2.0.0')
 
 _PACKAGE_RE = re.compile(r'^php-baremetal/[a-z0-9][a-z0-9_.-]{0,63}$')
 _CONSTRAINT_RE = re.compile(r'^[0-9A-Za-z.*^~<>=|, @-]{1,40}$')
@@ -179,7 +188,7 @@ def _canonical(obj) -> bytes:
 
 
 def deps_key(normalized: dict) -> str:
-    return hashlib.sha256(_canonical(normalized)).hexdigest()
+    return hashlib.sha256(CACHE_EPOCH.encode() + b'\0' + _canonical(normalized)).hexdigest()
 
 
 # ── sources ───────────────────────────────────────────────────────────────────
